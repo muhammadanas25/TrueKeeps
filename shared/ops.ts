@@ -26,8 +26,18 @@ export const isStaffRole = (r: unknown): r is StaffRole => STAFF_ROLES.includes(
 
 export const ROLE_LABEL: Record<string, string> = { admin: "Owner", ops: "Ops", customer: "Customer" };
 
-/** How long a passed second factor lasts before staff are asked again. */
-export const STAFF_ELEVATION_HOURS = 12;
+/**
+ * How long a passed second factor lasts on one device before staff are
+ * asked for the code again. Owners (owner, 2026-11-30: "disable the need to
+ * relogin every time" for the two owners) keep it as long as their sign-in
+ * lasts (30 days, server/auth.ts), so they enter the code once per device;
+ * Ops staff are asked every 12 hours. "Lock the admin" still ends it at once,
+ * and signing out ends it with the session.
+ */
+export const STAFF_ELEVATION_HOURS: Record<StaffRole, number> = { admin: 30 * 24, ops: 12 };
+
+/** "30 days" / "12 hours", for the code screen and the Team page. */
+export const elevationLabel = (role: StaffRole) => (STAFF_ELEVATION_HOURS[role] >= 48 ? `${Math.round(STAFF_ELEVATION_HOURS[role] / 24)} days` : `${STAFF_ELEVATION_HOURS[role]} hours`);
 
 /* ── Notifications ──────────────────────────────────────────────── */
 

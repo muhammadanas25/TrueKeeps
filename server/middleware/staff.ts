@@ -11,7 +11,7 @@
  *      member must lose access now, not in 5 minutes)
  *   3. the IP allow-list, if ADMIN_IP_ALLOWLIST is set → else 404 + audit
  *   4. the second sign-in step passed for THIS session and not expired
- *      (12 hours)                              → else 403 STEP_UP_REQUIRED,
+ *      (Owner 30 days, Ops 12 h)                            → else 403 STEP_UP_REQUIRED,
  *      which the admin UI turns into the code prompt
  *   5. the route's own role list (Owner-only pages) → else 403 + audit
  *

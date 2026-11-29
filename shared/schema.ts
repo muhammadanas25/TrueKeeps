@@ -750,7 +750,7 @@ export const staffFactors = pgTable("staff_factors", {
 
 /**
  * One row per signed-in session that has passed the second factor, valid
- * until `expires_at` (12 hours). Tied to the session row, so signing out or
+ * until `expires_at` (Owner 30 days, Ops 12 hours). Tied to the session row, so signing out or
  * revoking the session ends it too.
  */
 export const staffElevations = pgTable(

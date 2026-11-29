@@ -19,7 +19,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Bell, Handshake, Home, LogOut, Package, Printer, Settings, ShieldCheck, Star, Tag } from "lucide-react";
-import { ROLE_LABEL } from "@shared/ops";
+import { ROLE_LABEL, elevationLabel } from "@shared/ops";
 import { adminFetch, AdminError, STEP_UP_EVENT, useAdminQuery, type StaffMe } from "./api";
 import "./admin.css";
 
@@ -162,7 +162,7 @@ function StepUp({ me, onDone }: { me: StaffMe; onDone: () => void }) {
             {useBackup ? "Use the app code instead" : "Lost your phone? Use a backup code"}
           </button>
         ) : null}
-        <p className="oc-small">Admin access lasts 12 hours on this device, then asks again.</p>
+        <p className="oc-small">Admin access lasts {elevationLabel(me.role)} on this device, then asks again.</p>
       </form>
     </div>
   );
@@ -194,7 +194,7 @@ function Nav({ me, path }: { me: StaffMe; path: string }) {
         <div className="oc-who">
           <b>{me.name || me.email}</b>
           <span>
-            {ROLE_LABEL[me.role]} · code passed until {me.elevatedUntil ? new Date(me.elevatedUntil).toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit" }) : "—"}
+            {ROLE_LABEL[me.role]} · code passed until {me.elevatedUntil ? new Date(me.elevatedUntil).toLocaleString("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—"}
           </span>
           <button className="oc-btn link" onClick={lock} style={{ alignSelf: "flex-start", paddingLeft: 0 }}>
             <LogOut size={14} aria-hidden /> Lock the admin

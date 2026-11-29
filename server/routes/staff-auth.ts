@@ -4,7 +4,7 @@
  *   GET  /api/staff/me            who am I, is the step set up, is it passed
  *   POST /api/staff/2fa/setup     start setup: secret + QR code (first time only)
  *   POST /api/staff/2fa/enroll    first code from the app → setup done, backup codes shown once
- *   POST /api/staff/2fa/verify    code (or a backup code) → this session is let in for 12 hours
+ *   POST /api/staff/2fa/verify    code (or a backup code) → this session is let in (Owner 30 days, Ops 12 hours)
  *   POST /api/staff/lock          end this session's admin access now
  *
  * These sit outside /api/admin on purpose: the /api/admin gate demands the
@@ -51,11 +51,11 @@ async function factorOf(userId: string) {
   return row ?? null;
 }
 
-/** Let this session into the admin for 12 hours. */
+/** Let this session into the admin: 30 days for an Owner, 12 hours for Ops (shared/ops.ts). */
 async function elevate(req: Request): Promise<Date> {
   const db = requireOpsDb();
   const s = req.staff!;
-  const expiresAt = new Date(Date.now() + STAFF_ELEVATION_HOURS * 3600_000);
+  const expiresAt = new Date(Date.now() + STAFF_ELEVATION_HOURS[s.role] * 3600_000);
   const row = { sessionId: s.sessionId, userId: s.userId, expiresAt, ip: req.ip ?? null, userAgent: String(req.headers["user-agent"] ?? "").slice(0, 300) };
   await db.insert(staffElevations).values(row).onConflictDoUpdate({ target: staffElevations.sessionId, set: { expiresAt, ip: row.ip, userAgent: row.userAgent } });
   return expiresAt;

@@ -200,7 +200,7 @@ export function TeamPage({ me }: { me: StaffMe }) {
         <h2>How the admin is protected</h2>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: "24px" }}>
           <li>Anyone who isn't staff gets "page not found", from the pages and from the API.</li>
-          <li>Staff must enter a code from an authenticator app; it lasts 12 hours on one device.</li>
+          <li>Staff must enter a code from an authenticator app. On one device it lasts 30 days for an Owner and 12 hours for Ops; "Lock the admin" ends it at once.</li>
           <li>Five wrong codes lock that person for 15 minutes. Every sign-in emails the Owner (Notifications → Staff signed in).</li>
           <li>Roles are re-read on every request: removing someone ends their access at once.</li>
           <li>Print files download through 15-minute links, and each download is logged below.</li>
