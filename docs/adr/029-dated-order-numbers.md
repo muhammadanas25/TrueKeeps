@@ -48,6 +48,35 @@ changes.
 **Tags:** `orders.tags text[] not null default '{}'`, lower-case staff
 labels, never shown to customers.
 
+## The orders screens (canvas "Orders, cleaner", approved 2026-11-30)
+
+After the owner's Shopify references:
+
+- The list opens on **All**, one line per order, 50 a page, newest first.
+  Each row is **shaded in its status colour** and carries a coloured pill
+  (`STATUS_LOOK` in client format.ts): red unpaid, yellow paid (to print),
+  orange at the printer, blue shipped, green delivered, grey and crossed out
+  when cancelled, refunded or expired. The pill always carries the word,
+  so colour is never the only signal; list pills use one short word so all
+  twelve columns fit a 1440 px screen (narrower screens scroll the table).
+- A "Today at a glance" strip (orders today, paid today with money for the
+  Owner only, awaiting payment, to print, at printer, delivered this week).
+- Views: All, Needs action, Awaiting payment, Paid to print, At printer,
+  Shipped, Delivered, Cancelled. Filters: search, Tag, City, Date.
+- Bulk: send to printer, mark delivered, add a tag, remove a tag. Moves
+  that don't fit an order's status are skipped and listed back.
+- Tags (`shared/order-tags.ts`): lower case, letters/digits/space/-, 24
+  characters, 10 per order. Each change is a `tag` order event (staff only:
+  the customer API returns only created/status/payment_failed events) and
+  an audit row.
+- Order page: a "Next step" card under the number with a five-step
+  progress bar and the one button for the next move (Payment received,
+  Send to printer, Mark shipped with courier and tracking inline, Mark
+  delivered). Cancel and Mark refunded moved into "More actions", with
+  rebuild and copy-link. Arrows to the newer / older order. Tags card at
+  the top of the side column.
+- On a phone the list becomes cards with the same colours.
+
 ## Consequences
 
 - Migration `0013_order_numbers_and_tags` (additive: one table, one column

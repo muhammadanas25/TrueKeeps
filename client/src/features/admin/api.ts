@@ -112,7 +112,24 @@ export interface OrderRow {
   total: number;
   paymentProvider: string;
   livemode: boolean;
+  /** staff labels (shared/order-tags.ts) */
+  tags: string[];
   print: PrintSummary | null;
+}
+
+/** The "Today at a glance" strip over the orders list; money is null for Ops. */
+export interface TodayStrip {
+  ordersToday: number;
+  ordersYesterday: number;
+  paidToday: number;
+  paidTodayMinor: number | null;
+  unpaid: number;
+  unpaidOldest: string | null;
+  toPrint: number;
+  toPrintLate: number;
+  atPrinter: number;
+  atPrinterOldest: string | null;
+  deliveredWeek: number;
 }
 
 export interface OrderList {
@@ -121,6 +138,10 @@ export interface OrderList {
   page: number;
   pageSize: number;
   counts: Record<string, number>;
+  /** tags and cities in use, most used first (for the filters) */
+  tags: string[];
+  cities: string[];
+  today: TodayStrip;
 }
 
 export interface PrintJobFile {
@@ -182,7 +203,12 @@ export interface OrderDetail {
     paidAt: string | null;
     createdAt: string;
     deliverBy: string | null;
+    tags?: string[];
   };
+  /** the orders above and below this one in the All list */
+  neighbours?: { newer: { id: string; orderNumber: string } | null; older: { id: string; orderNumber: string } | null };
+  /** tags the team already uses, most used first */
+  knownTags?: string[];
   /** owner only: who is credited with the order and its commission lines (docs/adr/022) */
   affiliate?: {
     affiliate: { id: string; name: string; code: string; commission: string } | null;

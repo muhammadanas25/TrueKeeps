@@ -1,40 +1,40 @@
 /**
- * Order detail (canvas board A4Order): can this book be printed, is it
- * moving, and how do I reach the customer?
+ * Order page (canvas "Orders, cleaner" O3, approved 2026-11-30; before that
+ * A4Order): what happens next, then everything about the order.
  *
- *  - Customer: the full phone (Call / WhatsApp / Copy), email, the full ship-to
- *    address (Copy / Open in Maps), and how many orders they've placed
- *  - Print file: the latest version's state, each PDF's pages, size and
- *    SHA-256, low-resolution and missing-photo warnings, audited 15-minute
- *    downloads, and "Rebuild as a new version"
- *  - Delivery: the promised date, courier and tracking (saving them with
- *    "Mark shipped" tells the customer through the notification rules)
- *  - Moves: only the status changes the order's rules allow next (shared/
- *    orders.ts); "paid" is never set by hand here — payment is confirmed by
- *    the gateway, or by the bank-transfer check
- *  - Timeline: status changes, system notes and every message sent, newest
- *    first, with internal notes
- *  - Affiliate (owner only, docs/adr/022): who is credited and the commission;
- *    the owner can add, change or remove it, which is logged on the timeline
+ * Layout, after the owner's Shopify references:
+ *  - header: the order number, its coloured status, its tags, arrows to the
+ *    newer / older order, and "More actions" (rebuild the print file, copy
+ *    the customer's link, mark refunded, cancel). The two that can't be
+ *    undone live in the menu, away from the everyday buttons
+ *  - "Next step" card first, under the number: a five-step progress bar
+ *    (placed, paid, at printer, shipped, delivered) and the ONE button for the
+ *    next move: Payment received (bank transfer), Send to printer, Mark
+ *    shipped (with courier and tracking right there), Mark delivered.
+ *    Only the moves the order's rules allow (shared/orders.ts) are offered;
+ *    "paid" is never set by hand except through Payment received
+ *  - main column: the book and what was paid, the print files (downloads
+ *    named Customer_Name_TK-….zip), the customer messages, the timeline
+ *  - side column: tags, the customer (Call / WhatsApp / Copy), where it
+ *    ships (Copy / Maps, then courier and tracking), the affiliate
  */
 
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Copy, Download, MapPin, MessageCircle, Phone, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { TRANSITIONS, STATUS_LABEL, type OrderStatus } from "@shared/orders";
-import { adminFetch, useAdminQuery, type OrderDetail, type StaffMe } from "../api";
-import { day, money, printTone, STATUS, waLink, when } from "../format";
-import { ErrorNote, Loading, Pill } from "../parts";
+import { printFileName } from "@shared/order-number";
+import { cleanTags, STARTER_TAGS } from "@shared/order-tags";
+import { TCS_TRACKING } from "@shared/messages";
+import { adminFetch, useAdminQuery, type OrderDetail, type PrintJob, type StaffMe } from "../api";
+import { day, lookOf, money, printTone, waLink, when } from "../format";
+import { ErrorNote, Loading, Pill, StatusPill, TagChip } from "../parts";
 import { MessagesCard } from "../Messages";
 
-const MOVE_LABEL: Partial<Record<OrderStatus, string>> = {
-  in_production: "Send to printer",
-  shipped: "Mark shipped",
-  delivered: "Mark delivered",
-  cancelled: "Cancel order",
-  refunded: "Mark refunded",
-};
+const STEPS = ["Placed", "Paid", "At printer", "Shipped", "Delivered"] as const;
+const STEP_OF: Partial<Record<OrderStatus, number>> = { pending_payment: 0, expired: 0, paid: 1, in_production: 2, shipped: 3, delivered: 4 };
+const COURIERS = ["TCS", "Leopards", "PostEx", "M&P", "Trax"];
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
@@ -61,6 +61,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const [note, setNote] = useState("");
   const [bankRef, setBankRef] = useState("");
   const [busy, setBusy] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
   if (q.error) return <ErrorNote error={q.error} />;
@@ -68,31 +69,29 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const { order: o, printJobs, events, notifications, customer, book } = q.data;
   const a = o.shippingAddress;
   const status = o.status as OrderStatus;
-  const [st, stTone] = STATUS[status] ?? [status, "muted"];
+  const look = lookOf(status);
   const job = printJobs[0];
-  const [pr, prTone] = printTone(job?.state, job?.problems?.length ?? 0);
-  const addressText = [
-    a.fullName,
-    a.line1,
-    a.line2,
-    `${a.city}, ${a.province}${a.postalCode ? " " + a.postalCode : ""}`,
-    a.phone,
-    a.altPhone ? `Other number: ${a.altPhone}` : "",
-  ]
+  const buyer = o.contactName ?? a.fullName;
+  const addressText = [a.fullName, a.line1, a.line2, `${a.city}, ${a.province}${a.postalCode ? " " + a.postalCode : ""}`, a.phone, a.altPhone ? `Other number: ${a.altPhone}` : ""]
     .filter(Boolean)
     .join("\n");
-  const c = courier ?? o.courier ?? "";
+  const c = courier ?? o.courier ?? "TCS";
   const t = tracking ?? o.trackingNumber ?? "";
+  const moves = TRANSITIONS[status] ?? [];
+  const bank = o.paymentProvider === "bank_transfer";
 
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ["order", id] });
+    void qc.invalidateQueries({ queryKey: ["orders"] });
+  };
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
     setMsg(null);
+    setMenu(false);
     try {
       await fn();
       setMsg({ tone: "ok", text: ok });
-      setNote("");
-      await qc.invalidateQueries({ queryKey: ["order", id] });
-      void qc.invalidateQueries({ queryKey: ["orders"] });
+      await refresh();
     } catch (e) {
       setMsg({ tone: "bad", text: (e as Error).message });
     } finally {
@@ -100,6 +99,12 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
     }
   };
   const patch = (body: Record<string, unknown>, ok: string) => act(() => adminFetch(`/api/admin/orders/${o.id}`, { method: "PATCH", body }), ok);
+  const move = (to: OrderStatus, ok: string) => patch({ status: to, courier: c, trackingNumber: t }, ok);
+  const danger = (to: "cancelled" | "refunded") => {
+    const label = to === "cancelled" ? "Cancel" : "Mark refunded";
+    if (window.confirm(`${label} ${o.orderNumber}? The customer will be told. This can't be undone.`)) void move(to, to === "cancelled" ? "Order cancelled" : "Marked refunded");
+  };
+  const rebuild = () => act(() => adminFetch(`/api/admin/orders/${o.id}/print-files/render`, { method: "POST", body: {} }), job ? "Rebuilding as a new version. The old one is kept." : "Building the print file. This page refreshes by itself.");
   const download = async (version: number, kind: string) => {
     try {
       const r = await adminFetch<{ url: string }>(`/api/admin/ops/orders/${o.id}/print/${version}/${kind}`);
@@ -108,14 +113,14 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
       setMsg({ tone: "bad", text: (e as Error).message });
     }
   };
+  const saveTags = (tags: string[]) => act(() => adminFetch(`/api/admin/ops/orders/${o.id}/tags`, { method: "PUT", body: { tags } }), "Tags saved");
 
-  const moves = (TRANSITIONS[status] ?? []).filter((s) => s !== "paid" && s !== "expired");
   const timeline = [
     ...events.map((e) => ({
       at: e.createdAt,
-      what: e.toStatus ? `${STATUS_LABEL[e.toStatus as OrderStatus] ?? e.toStatus}` : e.kind === "note" ? e.note ?? "Note" : e.kind.replace(/_/g, " "),
-      who: `${e.actor}${e.toStatus && e.note ? ` · ${e.note}` : ""}`,
-      tone: e.kind === "amount_mismatch" ? "#9E1F3B" : e.toStatus ? "#2A1E5C" : "#888F8E",
+      what: e.toStatus ? `${STATUS_LABEL[e.toStatus as OrderStatus] ?? e.toStatus}` : e.kind === "note" || e.kind === "tag" ? e.note ?? "Note" : e.kind.replace(/_/g, " "),
+      who: e.kind === "tag" ? "" : `${e.actor}${e.toStatus && e.note ? ` · ${e.note}` : ""}`,
+      tone: e.kind === "amount_mismatch" ? "#9E1F3B" : e.toStatus ? lookOf(e.toStatus).dot : "#888F8E",
     })),
     ...(q.data.messages ?? [])
       .filter((m) => m.sent)
@@ -133,21 +138,78 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
     })),
   ].sort((x, y) => y.at.localeCompare(x.at));
 
+  const nb = q.data.neighbours;
   return (
     <>
-      <Link href="/orders" className="oc-small" style={{ fontWeight: 600 }}>
-        ← Orders
-      </Link>
-      <div className="oc-head">
-        <h1 style={{ flex: "0 1 auto" }}>{o.orderNumber}</h1>
-        <Pill tone={stTone}>{st}</Pill>
+      <div className="oc-ohead">
+        <Link href="/orders" className="oc-iconbtn" aria-label="Back to orders">
+          <ArrowLeft size={18} aria-hidden />
+        </Link>
+        <h1>{o.orderNumber}</h1>
+        <StatusPill status={status} big />
         {!o.livemode ? <Pill tone="warn">TEST order: never print</Pill> : null}
         {o.isGift ? <Pill tone="bad">GIFT: no price or invoice in the parcel</Pill> : null}
-        <span className="oc-sub" style={{ flex: "1 1 auto" }}>
-          "{o.title}" · {o.binding} · {o.pageCount} pages · {o.finish}
-          {o.qty > 1 ? ` · ${o.qty} copies` : ""} · {money(o.totalMinor)}
-        </span>
+        {(o.tags ?? []).map((tg) => (
+          <TagChip key={tg} tag={tg} />
+        ))}
+        <span className="spacer" />
+        {nb?.newer ? (
+          <Link href={`/orders/${nb.newer.id}`} className="oc-iconbtn" aria-label={`Newer order ${nb.newer.orderNumber}`} title={nb.newer.orderNumber}>
+            <ChevronLeft size={18} aria-hidden />
+          </Link>
+        ) : (
+          <span className="oc-iconbtn" aria-disabled="true" aria-label="No newer order">
+            <ChevronLeft size={18} aria-hidden />
+          </span>
+        )}
+        {nb?.older ? (
+          <Link href={`/orders/${nb.older.id}`} className="oc-iconbtn" aria-label={`Older order ${nb.older.orderNumber}`} title={nb.older.orderNumber}>
+            <ChevronRight size={18} aria-hidden />
+          </Link>
+        ) : (
+          <span className="oc-iconbtn" aria-disabled="true" aria-label="No older order">
+            <ChevronRight size={18} aria-hidden />
+          </span>
+        )}
+        <div className="oc-menu" onKeyDown={(e) => e.key === "Escape" && setMenu(false)}>
+          <button type="button" className="oc-btn" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            More actions <ChevronDown size={14} aria-hidden />
+          </button>
+          {menu ? (
+            <div role="menu" aria-label="More actions">
+              <button type="button" role="menuitem" disabled={busy || !["paid", "in_production", "shipped", "delivered"].includes(status)} onClick={() => void rebuild()}>
+                {job ? `Rebuild print file (version ${job.version + 1})` : "Build print file now"}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(`${window.location.origin}/orders/${o.id}`);
+                  setMenu(false);
+                  setMsg({ tone: "ok", text: "Customer's order link copied (they must be signed in to open it)" });
+                }}
+              >
+                Copy the customer's order link
+              </button>
+              {moves.includes("refunded") ? (
+                <button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => danger("refunded")}>
+                  Mark refunded…
+                </button>
+              ) : null}
+              {moves.includes("cancelled") ? (
+                <button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => danger("cancelled")}>
+                  Cancel order…
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
+      <p className="oc-sub oc-osub">
+        Placed {when(o.createdAt)} · {bank ? "bank transfer" : o.paymentProvider === "safepay" ? "card" : o.paymentProvider} · {money(o.totalMinor)}
+        {o.deliverBy ? ` · deliver by ${day(o.deliverBy)}` : ""}
+      </p>
+
       {book.flagged ? (
         <p className="oc-note warn">
           {book.flagged} photo{book.flagged > 1 ? "s were" : " was"} flagged as likely to print soft, and the customer approved the book with {book.flagged > 1 ? "them" : "it"}. Under the refund policy that isn't a print fault.
@@ -159,85 +221,84 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
         </p>
       ) : null}
 
-      <div className="oc-row" style={{ alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
-        <div style={{ flex: "999 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="oc-cols">
+        <div className="main">
+          <NextStep
+            o={o}
+            job={job}
+            busy={busy}
+            courier={c}
+            tracking={t}
+            setCourier={setCourier}
+            setTracking={setTracking}
+            bankRef={bankRef}
+            setBankRef={setBankRef}
+            onMove={move}
+            onSaveTracking={() => void patch({ courier: c, trackingNumber: t }, "Courier and tracking saved")}
+            onPaid={() => {
+              if (window.confirm(`Mark ${o.orderNumber} as paid by bank transfer? Only once ${money(o.totalMinor)} is in the account.`))
+                void act(() => adminFetch(`/api/admin/orders/${o.id}/mark-paid`, { method: "POST", body: bankRef.trim() ? { reference: bankRef.trim() } : {} }), "Marked paid. Confirmation sent and print file started.");
+            }}
+            onDownload={download}
+          />
+
+          <section className="oc-card" aria-labelledby="bk">
+            <h2 id="bk">Book</h2>
+            <div className="oc-row" style={{ flexWrap: "nowrap" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b style={{ color: "#2A1E5C" }}>"{o.title}"</b>
+                <div className="oc-sub">
+                  {o.binding} · {o.pageCount} pages · {o.finish}
+                  {o.qty > 1 ? ` · ${o.qty} copies` : " · 1 copy"}
+                </div>
+              </div>
+              <b style={{ color: "#2A1E5C" }}>{money(o.totalMinor)}</b>
+            </div>
+            <div className="oc-lines">
+              {q.data.canSeeMoney ? (
+                <>
+                  <span>Books</span>
+                  <span className="r">{money(o.subtotalMinor)}</span>
+                  {o.discountMinor ? (
+                    <>
+                      <span>Promo {o.promoCode}</span>
+                      <span className="r">−{money(o.discountMinor)}</span>
+                    </>
+                  ) : null}
+                  <span>Shipping</span>
+                  <span className="r">{o.shippingMinor ? money(o.shippingMinor) : "Free"}</span>
+                </>
+              ) : null}
+              <b style={{ color: "#2A1E5C" }}>Total</b>
+              <b className="r" style={{ color: "#2A1E5C" }}>
+                {money(o.totalMinor)}
+              </b>
+              <span className="oc-small" style={{ gridColumn: "1 / -1" }}>
+                {bank ? "Bank transfer" : o.paymentProvider === "safepay" ? "Card (Safepay)" : o.paymentProvider}
+                {o.paidAt ? ` · paid ${when(o.paidAt)}` : " · not paid yet"}
+                {o.providerRef ? ` · ref ${o.providerRef}` : ""}
+              </span>
+              {me.role === "admin" && q.data.payments.length
+                ? q.data.payments.map((p) => (
+                    <span key={p.id} className="oc-small" style={{ gridColumn: "1 / -1" }}>
+                      {p.status} · {money(p.amountMinor)} · via {p.source} · {when(p.createdAt)}
+                    </span>
+                  ))
+                : null}
+            </div>
+          </section>
+
+          <PrintFiles o={o} buyer={buyer} jobs={printJobs} busy={busy} onRebuild={() => void rebuild()} onDownload={download} />
+
           {q.data.messages?.length ? (
             <MessagesCard
               orderId={o.id}
-              name={(o.shippingAddress.fullName || "the customer").trim().split(/\s+/)[0]}
-              contact={[o.shippingAddress.phone || o.contactPhone, o.contactEmail].filter(Boolean).join(" · ")}
+              name={(a.fullName || "the customer").trim().split(/\s+/)[0]}
+              contact={[a.phone || o.contactPhone, o.contactEmail].filter(Boolean).join(" · ")}
               messages={q.data.messages}
               onChanged={() => void qc.invalidateQueries({ queryKey: ["order", id] })}
             />
           ) : null}
-          <section className="oc-card" aria-labelledby="pf">
-            <div className="oc-card-head">
-              <h2 id="pf">Print file</h2>
-              <Pill tone={prTone}>{pr}</Pill>
-              {job ? <span className="oc-small">version {job.version}</span> : null}
-            </div>
-            {!job ? (
-              ["paid", "in_production", "shipped", "delivered"].includes(status) ? (
-                <div className="oc-row">
-                  <span className="oc-sub" style={{ flex: "1 1 240px" }}>
-                    Not built yet. The safety check starts it within 10 minutes, or start it now.
-                  </span>
-                  <button className="oc-btn primary sm" disabled={busy} onClick={() => act(() => adminFetch(`/api/admin/orders/${o.id}/print-files/render`, { method: "POST", body: {} }), "Building the print file. This page refreshes by itself.")}>
-                    <RefreshCw size={14} aria-hidden /> Build print file now
-                  </button>
-                </div>
-              ) : (
-                <p className="oc-sub">Made once the order is paid.</p>
-              )
-            ) : (
-              <>
-                {job.state === "failed" ? <p className="oc-note bad">Failed after {job.attempts} tries: {job.lastError}</p> : null}
-                {job.state !== "checked" && job.state !== "failed" ? <p className="oc-sub">Working on it (try {job.attempts}). This page refreshes by itself.</p> : null}
-                {(job.files ?? []).map((f) => (
-                  <div key={f.kind} className="oc-row" style={{ padding: 12, border: "1px solid #DEE2E1", borderRadius: 10 }}>
-                    <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-                      <b style={{ color: "#2A1E5C" }}>{f.key.split("/").pop()}</b>
-                      <div className="oc-small">
-                        {f.kind === "jpegs"
-                          ? f.sheets
-                            ? `${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether ? "1 sheet with both covers" : "front and back cover"} · ${f.dpi ?? 300} dpi`
-                            : `${f.pages} JPEGs: front cover, every page by sheet, back cover · 300 dpi (made before sheets)`
-                          : f.kind === "cover"
-                            ? `${f.pages} page${f.pages > 1 ? "s" : ""}${f.pages > 1 ? ": front, back" : ""}`
-                            : `${f.pages} page${f.pages > 1 ? "s" : ""}`}{" "}
-                        · {(f.bytes / 1e6).toFixed(1)} MB · {f.backupKey ? "2 copies" : "1 copy"}
-                      </div>
-                      <div className="oc-mono" title={f.sha256} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                        sha256 {f.sha256.slice(0, 12)}…{f.sha256.slice(-6)}
-                      </div>
-                    </div>
-                    <button className="oc-btn sm" onClick={() => download(job.version, f.kind)}>
-                      <Download size={14} aria-hidden /> Download
-                    </button>
-                  </div>
-                ))}
-                {job.lowDpiCount ? <p className="oc-note warn">{job.lowDpiCount} photo(s) print below 200 DPI and may look soft. Consider asking the customer for a sharper copy.</p> : null}
-                {job.problems?.length ? (
-                  <div className="oc-note warn">
-                    {job.problems.map((p, i) => (
-                      <div key={i}>{p.page >= 0 ? `Page ${p.page + 1}, slot ${p.slot + 1}: ` : ""}{p.reason}</div>
-                    ))}
-                  </div>
-                ) : null}
-                {job.state === "checked" ? (
-                  <p className="oc-small">
-                    Titles and captions are in the book's own font pair (books in the four older typefaces use standard fonts). The JPEGs are rendered from the two PDFs, so they match them exactly.
-                  </p>
-                ) : null}
-                <div className="oc-row">
-                  <button className="oc-btn sm" disabled={busy} onClick={() => act(() => adminFetch(`/api/admin/orders/${o.id}/print-files/render`, { method: "POST", body: {} }), "Rebuilding as a new version. The old one is kept.")}>
-                    <RefreshCw size={14} aria-hidden /> Rebuild as version {(job?.version ?? 0) + 1}
-                  </button>
-                  {printJobs.length > 1 ? <span className="oc-small">{printJobs.length - 1} older version(s) kept</span> : null}
-                </div>
-              </>
-            )}
-          </section>
 
           <section className="oc-card" aria-labelledby="tl">
             <h2 id="tl">Timeline</h2>
@@ -245,15 +306,15 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
               className="oc-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (note.trim()) void patch({ note: note.trim() }, "Note added");
+                if (note.trim()) void patch({ note: note.trim() }, "Note added").then(() => setNote(""));
               }}
             >
               <label className="oc-sr" htmlFor="note">
                 Internal note
               </label>
-              <input id="note" className="oc-input" style={{ flex: 1 }} placeholder="Add a note for the team (customers never see it)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+              <input id="note" className="oc-input" style={{ flex: 1 }} placeholder="Leave a note for the team (customers never see it)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
               <button className="oc-btn dark sm" disabled={busy || !note.trim()}>
-                Add
+                Post
               </button>
             </form>
             <ol className="oc-tl">
@@ -263,7 +324,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
                   <span className="dot" style={{ background: x.tone }} />
                   <span style={{ display: "flex", flexDirection: "column" }}>
                     <b style={{ color: "#2A1E5C", fontWeight: 600 }}>{x.what}</b>
-                    <span className="oc-small">{x.who}</span>
+                    {x.who ? <span className="oc-small">{x.who}</span> : null}
                   </span>
                 </li>
               ))}
@@ -271,146 +332,339 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           </section>
         </div>
 
-        <div style={{ flex: "1 1 300px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="side">
+          <TagsCard tags={o.tags ?? []} known={q.data.knownTags ?? []} busy={busy} onSave={(tags) => void saveTags(tags)} />
+
           <section className="oc-card" aria-labelledby="cu">
             <h2 id="cu">Customer</h2>
             <div>
-              <b style={{ fontSize: 16, color: "#2A1E5C" }}>{o.contactName ?? a.fullName}</b>
+              <b style={{ fontSize: 16, color: "#2A1E5C" }}>{buyer}</b>
               <div className="oc-sub">
                 {customer.orders > 1 ? `${customer.orders} orders` : "First order"}
                 {customer.spentMinor !== null ? ` · ${money(customer.spentMinor)} paid in total` : ""}
                 {customer.since ? ` · since ${day(customer.since)}` : ""}
               </div>
             </div>
-            <div style={{ padding: "10px 12px", borderRadius: 10, background: "#FBF6F0", display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="oc-small" style={{ fontWeight: 700 }}>
-                PHONE
-              </span>
-              <b style={{ fontSize: 17, color: "#2A1E5C", letterSpacing: "0.02em" }}>{o.contactPhone}</b>
-              <div className="oc-row">
-                <a className="oc-btn dark sm" href={`tel:${o.contactPhone}`}>
-                  <Phone size={14} aria-hidden /> Call
-                </a>
-                <a className="oc-btn sm" href={waLink(o.contactPhone)} target="_blank" rel="noreferrer">
-                  <MessageCircle size={14} aria-hidden /> WhatsApp
-                </a>
-                <CopyButton text={o.contactPhone} label="Copy" />
-              </div>
-              <a href={`mailto:${o.contactEmail}`} className="oc-small">
-                {o.contactEmail}
+            <b style={{ fontSize: 17, color: "#2A1E5C", letterSpacing: "0.02em" }}>{o.contactPhone}</b>
+            <div className="oc-row">
+              <a className="oc-btn dark sm" href={`tel:${o.contactPhone}`}>
+                <Phone size={14} aria-hidden /> Call
+              </a>
+              <a className="oc-btn sm" href={waLink(o.contactPhone)} target="_blank" rel="noreferrer">
+                <MessageCircle size={14} aria-hidden /> WhatsApp
+              </a>
+              <CopyButton text={o.contactPhone} label="Copy" />
+            </div>
+            <a href={`mailto:${o.contactEmail}`} className="oc-small" style={{ overflowWrap: "anywhere" }}>
+              {o.contactEmail}
+            </a>
+          </section>
+
+          <section className="oc-card" aria-labelledby="sh">
+            <h2 id="sh">{o.isGift ? "Ship to (a gift: no price or invoice in the parcel)" : "Ship to"}</h2>
+            <address style={{ fontStyle: "normal", fontSize: 15, lineHeight: "22px", color: "#2A1E5C", whiteSpace: "pre-line" }}>{addressText}</address>
+            <div className="oc-row">
+              <CopyButton text={addressText} label="Copy address" />
+              <a className="oc-btn sm" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([a.line1, a.line2, a.city, "Pakistan"].filter(Boolean).join(", "))}`}>
+                <MapPin size={14} aria-hidden /> Open in Maps
               </a>
             </div>
-            <div style={{ padding: "10px 12px", borderRadius: 10, background: "#FBF6F0", display: "flex", flexDirection: "column", gap: 6 }}>
-              <span className="oc-small" style={{ fontWeight: 700 }}>
-                {o.isGift ? "SHIP TO (A GIFT: NO PRICE OR INVOICE IN THE PARCEL)" : "SHIP TO"}
-              </span>
-              <address style={{ fontStyle: "normal", fontSize: 15, lineHeight: "22px", color: "#2A1E5C", whiteSpace: "pre-line" }}>{addressText}</address>
-              <div className="oc-row">
-                <CopyButton text={addressText} label="Copy address" />
-                <a className="oc-btn sm" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([a.line1, a.line2, a.city, "Pakistan"].filter(Boolean).join(", "))}`}>
-                  <MapPin size={14} aria-hidden /> Open in Maps
-                </a>
+            {o.courier || o.trackingNumber ? (
+              <div className="oc-small" style={{ color: "#2A1E5C" }}>
+                <b>{o.courier || "Courier"}</b> · {o.trackingNumber || "no tracking yet"}
+                {/tcs/i.test(o.courier ?? "") && o.trackingNumber ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <a href={TCS_TRACKING} target="_blank" rel="noreferrer">
+                      Track on TCS
+                    </a>
+                  </>
+                ) : null}
               </div>
-            </div>
-          </section>
-
-          <section className="oc-card" aria-labelledby="dl">
-            <div className="oc-card-head">
-              <h2 id="dl">Delivery</h2>
-              {o.deliverBy ? <Pill tone={new Date(o.deliverBy).getTime() < Date.now() && ["paid", "in_production"].includes(status) ? "bad" : "info"}>Deliver by {day(o.deliverBy)}</Pill> : null}
-            </div>
-            <label className="oc-field">
-              Courier
-              <input list="couriers" value={c} onChange={(e) => setCourier(e.target.value)} maxLength={40} />
-              <datalist id="couriers">
-                <option value="TCS" />
-                <option value="Leopards" />
-                <option value="PostEx" />
-                <option value="M&P" />
-                <option value="Trax" />
-              </datalist>
-            </label>
-            <label className="oc-field">
-              Tracking number
-              <input value={t} onChange={(e) => setTracking(e.target.value)} maxLength={80} />
-            </label>
-            <div className="oc-row">
-              <button className="oc-btn sm" disabled={busy} onClick={() => patch({ courier: c, trackingNumber: t }, "Saved")}>
-                Save
-              </button>
-            </div>
-          </section>
-
-          <section className="oc-card" aria-labelledby="mv">
-            <h2 id="mv">Move this order</h2>
-            {moves.length === 0 ? <p className="oc-sub">No further steps for this order.</p> : null}
-            <div className="oc-row">
-              {moves.map((to) => (
-                <button
-                  key={to}
-                  className={`oc-btn sm ${to === "cancelled" || to === "refunded" ? "danger" : to === "in_production" || to === "shipped" ? "primary" : ""}`}
-                  disabled={busy || (to === "in_production" && !o.livemode) || (to === "shipped" && !t)}
-                  title={to === "shipped" && !t ? "Add the tracking number first" : undefined}
-                  onClick={() => {
-                    if ((to === "cancelled" || to === "refunded") && !window.confirm(`${MOVE_LABEL[to]} for ${o.orderNumber}? The customer will be told.`)) return;
-                    void patch({ status: to, courier: c, trackingNumber: t, ...(note.trim() ? { note: note.trim() } : {}) }, `${MOVE_LABEL[to] ?? to}: done`);
-                  }}
-                >
-                  {MOVE_LABEL[to] ?? to}
-                </button>
-              ))}
-            </div>
-            <p className="oc-small">Shipped, delivered and cancelled tell the customer by the channels set in Notifications.</p>
-          </section>
-
-          {o.paymentProvider === "bank_transfer" && (status === "pending_payment" || status === "expired") ? (
-            <section className="oc-card" aria-labelledby="bt" style={{ borderColor: "#2A1E5C" }}>
-              <h2 id="bt">Waiting for a bank transfer</h2>
-              <p className="oc-sub">Only once {money(o.totalMinor)} is in the account. The customer is then emailed and the print file starts.</p>
-              <label className="oc-field">
-                Bank reference (optional)
-                <input value={bankRef} onChange={(e) => setBankRef(e.target.value)} maxLength={80} />
-              </label>
-              <button
-                className="oc-btn primary"
-                disabled={busy}
-                onClick={() => {
-                  if (window.confirm(`Mark ${o.orderNumber} as paid by bank transfer?`)) void act(() => adminFetch(`/api/admin/orders/${o.id}/mark-paid`, { method: "POST", body: bankRef.trim() ? { reference: bankRef.trim() } : {} }), "Marked paid. Confirmation sent and print file started.");
-                }}
-              >
-                Payment received
-              </button>
-            </section>
-          ) : null}
-
-          <section className="oc-card" aria-labelledby="pc">
-            <h2 id="pc">Payment</h2>
-            <div className="oc-small">
-              {o.paymentProvider === "bank_transfer" ? "Bank transfer" : o.paymentProvider === "safepay" ? "Card (Safepay)" : o.paymentProvider}
-              {o.paidAt ? ` · paid ${when(o.paidAt)}` : " · not paid"}
-            </div>
-            {q.data.canSeeMoney ? (
-              <div className="oc-small">
-                Books {money(o.subtotalMinor)}
-                {o.discountMinor ? ` − ${o.promoCode} ${money(o.discountMinor)}` : ""} + shipping {money(o.shippingMinor)} = <b>{money(o.totalMinor)}</b>
-              </div>
-            ) : null}
-            {o.providerRef ? <div className="oc-mono">ref {o.providerRef}</div> : null}
-            {me.role === "admin" && q.data.payments.length ? (
-              <div className="oc-small">
-                {q.data.payments.map((p) => (
-                  <div key={p.id}>
-                    {p.status} · {money(p.amountMinor)} · via {p.source} · {when(p.createdAt)}
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            ) : (
+              <p className="oc-small" style={{ margin: 0 }}>
+                Courier and tracking are added when it ships.
+              </p>
+            )}
           </section>
 
           {q.data.affiliate ? <AffiliateCard orderId={o.id} info={q.data.affiliate} onChanged={() => void qc.invalidateQueries({ queryKey: ["order", o.id] })} /> : null}
         </div>
       </div>
     </>
+  );
+}
+
+/** The progress bar and the one button for what happens next. */
+function NextStep(p: {
+  o: OrderDetail["order"];
+  job: PrintJob | undefined;
+  busy: boolean;
+  courier: string;
+  tracking: string;
+  setCourier: (v: string) => void;
+  setTracking: (v: string) => void;
+  bankRef: string;
+  setBankRef: (v: string) => void;
+  onMove: (to: OrderStatus, ok: string) => void;
+  onSaveTracking: () => void;
+  onPaid: () => void;
+  onDownload: (version: number, kind: string) => void;
+}) {
+  const { o, job, busy } = p;
+  const status = o.status as OrderStatus;
+  const step = STEP_OF[status];
+  const closed = step === undefined;
+  const bank = o.paymentProvider === "bank_transfer";
+  const zip = job?.state === "checked" ? job.files?.find((f) => f.kind === "jpegs") : undefined;
+  const fileLine = !job
+    ? "The print file starts within 10 minutes of payment."
+    : job.state === "checked"
+      ? `The print file is checked${zip?.sheets ? `: ${zip.sheets} sheet${zip.sheets > 1 ? "s" : ""} and ${zip.coversTogether ? "both covers on one sheet" : "the two covers"}, ${zip.dpi ?? 300} dpi` : ""}.`
+      : job.state === "failed"
+        ? "The print file failed. Rebuild it from More actions before sending."
+        : "The print file is being built. This page refreshes by itself.";
+
+  let title = "";
+  let text: string = "";
+  let body: JSX.Element | null = null;
+  if (status === "pending_payment" || status === "expired") {
+    if (bank) {
+      title = status === "expired" ? "The transfer window ended, still unpaid" : "Waiting for the bank transfer";
+      text = `Check the account for ${money(o.totalMinor)}, then confirm. The customer is emailed and the print file starts.`;
+      body = (
+        <div className="oc-row" style={{ alignItems: "flex-end" }}>
+          <label className="oc-field" style={{ flex: "1 1 220px" }}>
+            Bank reference (optional)
+            <input value={p.bankRef} onChange={(e) => p.setBankRef(e.target.value)} maxLength={80} />
+          </label>
+          <button className="oc-btn primary lg" disabled={busy} onClick={p.onPaid}>
+            Payment received
+          </button>
+        </div>
+      );
+    } else {
+      title = status === "expired" ? "The card payment never came" : "Waiting for the card payment";
+      text = "Safepay confirms the payment by itself. Nothing to do yet.";
+    }
+  } else if (status === "paid") {
+    title = "Next: send it to the printer";
+    text = fileLine;
+    body = (
+      <div className="oc-row">
+        <button className="oc-btn primary lg" disabled={busy || !o.livemode} title={!o.livemode ? "A test order must not be printed" : undefined} onClick={() => p.onMove("in_production", "Sent to the printer")}>
+          Send to printer
+        </button>
+        {zip && job ? (
+          <button className="oc-btn lg" onClick={() => p.onDownload(job.version, "jpegs")}>
+            <Download size={16} aria-hidden /> Download sheets (ZIP)
+          </button>
+        ) : null}
+      </div>
+    );
+  } else if (status === "in_production") {
+    title = "Next: mark it shipped";
+    text = "Add the courier and tracking number. The customer is told it has shipped, with the tracking link.";
+    body = (
+      <>
+        <div className="oc-row" style={{ alignItems: "flex-end" }}>
+          <label className="oc-field">
+            Courier
+            <input list="couriers" value={p.courier} onChange={(e) => p.setCourier(e.target.value)} maxLength={40} style={{ width: 160 }} />
+            <datalist id="couriers">
+              {COURIERS.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          </label>
+          <label className="oc-field" style={{ flex: "1 1 220px" }}>
+            Tracking number
+            <input value={p.tracking} onChange={(e) => p.setTracking(e.target.value)} maxLength={80} />
+          </label>
+        </div>
+        <div className="oc-row">
+          <button className="oc-btn primary lg" disabled={busy || !p.tracking.trim()} title={!p.tracking.trim() ? "Add the tracking number first" : undefined} onClick={() => p.onMove("shipped", "Marked shipped. The customer is told.")}>
+            Mark shipped
+          </button>
+          <button className="oc-btn" disabled={busy} onClick={p.onSaveTracking}>
+            Save without shipping
+          </button>
+        </div>
+      </>
+    );
+  } else if (status === "shipped") {
+    title = "Next: mark it delivered";
+    text = `${o.courier || "Courier"} ${o.trackingNumber ?? ""}. Mark it delivered once the courier confirms.`;
+    body = (
+      <div className="oc-row">
+        <button className="oc-btn primary lg" disabled={busy} onClick={() => p.onMove("delivered", "Marked delivered")}>
+          Mark delivered
+        </button>
+        {/tcs/i.test(o.courier ?? "") ? (
+          <a className="oc-btn lg" href={TCS_TRACKING} target="_blank" rel="noreferrer">
+            Track on TCS
+          </a>
+        ) : null}
+      </div>
+    );
+  } else if (status === "delivered") {
+    title = "Delivered";
+    text = "All done. The review request becomes ready to send 3 days after delivery.";
+  } else {
+    title = `This order is ${lookOf(status).label.toLowerCase()}`;
+    text = "Nothing more to do.";
+  }
+
+  return (
+    <section className="oc-card oc-next" aria-labelledby="nx">
+      <ol className="oc-steps" aria-label="Progress">
+        {STEPS.map((s, i) => {
+          const done = !closed && i <= step!;
+          return (
+            <li key={s} className={done ? (i === step ? "now" : "done") : ""} aria-current={!closed && i === step ? "step" : undefined}>
+              {/* the steps done so far take the order's current colour */}
+              <span className="bar" style={done ? { background: lookOf(status).dot } : undefined} />
+              {s}
+            </li>
+          );
+        })}
+      </ol>
+      <h2 id="nx">{title}</h2>
+      <p className="oc-sub" style={{ margin: "-6px 0 0" }}>
+        {text}
+      </p>
+      {body}
+      {o.deliverBy && !closed && step! < 4 ? <p className="oc-small" style={{ margin: 0 }}>Promised by {day(o.deliverBy)}.</p> : null}
+    </section>
+  );
+}
+
+/** The print files of the latest version, downloads named for the customer. */
+function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderDetail["order"]; buyer: string; jobs: PrintJob[]; busy: boolean; onRebuild: () => void; onDownload: (v: number, k: string) => void }) {
+  const job = jobs[0];
+  const status = o.status as OrderStatus;
+  const [pr, prTone] = printTone(job?.state, job?.problems?.length ?? 0);
+  return (
+    <section className="oc-card" aria-labelledby="pf">
+      <div className="oc-card-head">
+        <h2 id="pf">Print file</h2>
+        <Pill tone={prTone}>{pr}</Pill>
+        {job ? <span className="oc-small">version {job.version}</span> : null}
+      </div>
+      {!job ? (
+        ["paid", "in_production", "shipped", "delivered"].includes(status) ? (
+          <div className="oc-row">
+            <span className="oc-sub" style={{ flex: "1 1 240px" }}>
+              Not built yet. The safety check starts it within 10 minutes, or start it now.
+            </span>
+            <button className="oc-btn primary sm" disabled={busy} onClick={onRebuild}>
+              <RefreshCw size={14} aria-hidden /> Build print file now
+            </button>
+          </div>
+        ) : (
+          <p className="oc-sub">Made once the order is paid.</p>
+        )
+      ) : (
+        <>
+          {job.state === "failed" ? <p className="oc-note bad">Failed after {job.attempts} tries: {job.lastError}</p> : null}
+          {job.state !== "checked" && job.state !== "failed" ? <p className="oc-sub">Working on it (try {job.attempts}). This page refreshes by itself.</p> : null}
+          {(job.files ?? []).map((f) => (
+            <div key={f.kind} className="oc-row" style={{ padding: 12, border: "1px solid #DEE2E1", borderRadius: 10 }}>
+              <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+                <b style={{ color: "#2A1E5C", overflowWrap: "anywhere" }}>
+                  {printFileName({ customer: buyer, orderNumber: o.orderNumber, kind: f.kind, version: job.version, ext: f.key.slice(f.key.lastIndexOf(".")) })}
+                </b>
+                <div className="oc-small">
+                  {f.kind === "jpegs"
+                    ? f.sheets
+                      ? `Sheets for the printer: ${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether ? "1 sheet with both covers" : "front and back cover"} · ${f.dpi ?? 300} dpi`
+                      : `${f.pages} JPEGs: front cover, every page by sheet, back cover · 300 dpi (made before sheets)`
+                    : f.kind === "cover"
+                      ? `${f.pages} page${f.pages > 1 ? "s" : ""}${f.pages > 1 ? ": front, back" : ""}`
+                      : `${f.pages} page${f.pages > 1 ? "s" : ""}`}{" "}
+                  · {(f.bytes / 1e6).toFixed(1)} MB · {f.backupKey ? "2 copies" : "1 copy"}
+                </div>
+                <div className="oc-mono" title={f.sha256} style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  sha256 {f.sha256.slice(0, 12)}…{f.sha256.slice(-6)}
+                </div>
+              </div>
+              <button className="oc-btn sm" onClick={() => onDownload(job.version, f.kind)}>
+                <Download size={14} aria-hidden /> Download
+              </button>
+            </div>
+          ))}
+          {job.lowDpiCount ? <p className="oc-note warn">{job.lowDpiCount} photo(s) print below 200 DPI and may look soft. Consider asking the customer for a sharper copy.</p> : null}
+          {job.problems?.length ? (
+            <div className="oc-note warn">
+              {job.problems.map((x, i) => (
+                <div key={i}>
+                  {x.page >= 0 ? `Page ${x.page + 1}, slot ${x.slot + 1}: ` : ""}
+                  {x.reason}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {jobs.length > 1 ? <span className="oc-small">{jobs.length - 1} older version(s) kept. Rebuild from More actions.</span> : null}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The order's staff tags: remove with ×, add by typing or from the ones the team uses. */
+function TagsCard({ tags, known, busy, onSave }: { tags: string[]; known: string[]; busy: boolean; onSave: (tags: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  const suggestions = Array.from(new Set([...known, ...STARTER_TAGS])).filter((t) => !tags.includes(t)).slice(0, 8);
+  const add = (t: string) => {
+    const next = cleanTags([...tags, t]);
+    if (next.length !== tags.length) onSave(next);
+    setDraft("");
+  };
+  return (
+    <section className="oc-card" aria-labelledby="tg">
+      <h2 id="tg">Tags</h2>
+      {tags.length ? (
+        <div>
+          {tags.map((t) => (
+            <TagChip key={t} tag={t} onRemove={busy ? undefined : () => onSave(tags.filter((x) => x !== t))} />
+          ))}
+        </div>
+      ) : (
+        <p className="oc-small" style={{ margin: 0 }}>
+          No tags yet.
+        </p>
+      )}
+      <form
+        className="oc-row"
+        style={{ flexWrap: "nowrap" }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (draft.trim()) add(draft);
+        }}
+      >
+        <label className="oc-sr" htmlFor="new-tag">
+          New tag
+        </label>
+        <input id="new-tag" className="oc-input" style={{ flex: 1, minHeight: 40 }} placeholder="Add a tag" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={24} />
+        <button className="oc-btn sm" disabled={busy || !draft.trim()}>
+          Add
+        </button>
+      </form>
+      {suggestions.length ? (
+        <div className="oc-row oc-small" style={{ gap: 6 }}>
+          Used before:
+          {suggestions.map((s) => (
+            <button key={s} type="button" className="oc-btn sm" style={{ minHeight: 30, borderStyle: "dashed", fontWeight: 600 }} disabled={busy} onClick={() => add(s)}>
+              + {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <p className="oc-small" style={{ margin: 0 }}>
+        Only the team sees tags.
+      </p>
+    </section>
   );
 }
 

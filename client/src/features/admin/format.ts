@@ -28,6 +28,17 @@ export function ago(iso: string | null | undefined): string {
 export const day = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", timeZone: "Asia/Karachi" }) : "—";
 
+/** When an order was placed, the way a list reads it: "Today 3:20 pm", "Yesterday 9:40 am", "28 Nov". */
+export function placed(iso: string): string {
+  const pk = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+  const d = new Date(iso);
+  const now = new Date();
+  const time = d.toLocaleTimeString("en-PK", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" });
+  if (pk(d) === pk(now)) return `Today ${time}`;
+  if (pk(d) === pk(new Date(now.getTime() - 86400_000))) return `Yesterday ${time}`;
+  return day(iso);
+}
+
 export const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("en-PK", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Karachi" }) : "—";
 
@@ -41,6 +52,38 @@ export const STATUS: Record<string, [string, Tone]> = {
   expired: ["Expired", "muted"],
   refunded: ["Refunded", "bad"],
 };
+
+/**
+ * The status colours (owner, 2026-11-30; canvas "Orders, cleaner"):
+ * red = waiting for payment, yellow = paid and to print, orange = at the
+ * printer, blue = shipped, green = delivered, grey = closed. `row` is the
+ * light shade the whole list row takes, so an order's state reads from
+ * anywhere on the line; the pill carries the word, so colour is never the
+ * only signal. Every pill's text passes 4.5:1 on its own background.
+ */
+export interface StatusLook {
+  label: string;
+  /** the one word the list rows use, so every column fits on a laptop */
+  short: string;
+  bg: string;
+  fg: string;
+  dot: string;
+  row: string;
+  closed?: boolean;
+}
+
+const CLOSED = { bg: "#ECECEC", fg: "#4F5554", dot: "#8A8F8E", row: "#F6F6F6", closed: true };
+export const STATUS_LOOK: Record<string, StatusLook> = {
+  pending_payment: { label: "Awaiting payment", short: "Unpaid", bg: "#FDE3E6", fg: "#9E1F3B", dot: "#D12B4F", row: "#FFF5F6" },
+  paid: { label: "Paid, to print", short: "Paid", bg: "#FFF3C4", fg: "#5C4300", dot: "#D9A300", row: "#FFFBEA" },
+  in_production: { label: "At printer", short: "At printer", bg: "#FFE3C7", fg: "#6E3300", dot: "#E8730C", row: "#FFF6EC" },
+  shipped: { label: "Shipped", short: "Shipped", bg: "#DDE8FF", fg: "#1D3F8A", dot: "#3366D6", row: "#F3F7FF" },
+  delivered: { label: "Delivered", short: "Delivered", bg: "#D9F2E1", fg: "#155D34", dot: "#1E8E4E", row: "#F0FAF3" },
+  cancelled: { label: "Cancelled", short: "Cancelled", ...CLOSED },
+  refunded: { label: "Refunded", short: "Refunded", ...CLOSED },
+  expired: { label: "Expired", short: "Expired", ...CLOSED },
+};
+export const lookOf = (status: string): StatusLook => STATUS_LOOK[status] ?? { label: status, short: status, ...CLOSED, closed: false };
 
 export function printTone(state: string | undefined, problems = 0): [string, Tone] {
   if (!state) return ["Not started", "muted"];

@@ -5,7 +5,32 @@
  */
 
 import type { ReactNode } from "react";
-import type { Tone } from "./format";
+import { lookOf, type Tone } from "./format";
+
+/** An order's status in its colour (format.ts STATUS_LOOK): dot + word; `short` for list rows. */
+export function StatusPill({ status, big, short }: { status: string; big?: boolean; short?: boolean }) {
+  const l = lookOf(status);
+  return (
+    <span className={`oc-status${big ? " big" : ""}`} style={{ background: l.bg, color: l.fg }}>
+      <span className="dot" style={{ background: l.dot }} aria-hidden />
+      {short ? l.short : l.label}
+    </span>
+  );
+}
+
+/** A staff tag chip; with onRemove it carries its own × button. */
+export function TagChip({ tag, onRemove }: { tag: string; onRemove?: () => void }) {
+  return (
+    <span className="oc-tag">
+      {tag}
+      {onRemove ? (
+        <button type="button" aria-label={`Remove tag ${tag}`} onClick={onRemove}>
+          ×
+        </button>
+      ) : null}
+    </span>
+  );
+}
 
 export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`oc-pill ${tone}`}>{children}</span>;

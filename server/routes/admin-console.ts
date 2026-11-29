@@ -53,6 +53,7 @@ import { formatPKR } from "@shared/pricing";
 import { promoInputSchema } from "@shared/promo";
 import { LIVE_ORDER_STATUSES } from "@shared/orders";
 import { printFileName } from "@shared/order-number";
+import { applyTagChange, bulkTagsSchema, cleanTags, setTagsSchema } from "@shared/order-tags";
 import { requireStaff, isOwner } from "../middleware/staff";
 import { requireOpsDb, type OpsDb } from "../ops/db";
 import { audit } from "../ops/audit";
@@ -234,12 +235,32 @@ adminConsoleRouter.get(
 
 /* ── orders ─────────────────────────────────────────────────────── */
 
+/**
+ * The list's saved views (canvas "Orders, cleaner" O1). "all" is the default
+ * (owner, 2026-11-30): every order, newest first, coloured by status.
+ */
+const VIEWS = ["all", "action", "unpaid", "paid", "printer", "shipped", "delivered", "closed"] as const;
+const PAGE_SIZE = 50;
+
 const listQuery = z.object({
-  view: z.enum(["action", "transfer", "ready", "printer", "shipped", "all"]).default("action"),
+  view: z.enum(VIEWS).default("all"),
   q: z.string().trim().max(80).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   test: z.enum(["0", "1"]).optional(),
+  tag: z.string().trim().max(60).optional(),
+  city: z.string().trim().max(60).optional(),
+  period: z.enum(["today", "7d", "30d"]).optional(),
 });
+
+/** SQL for one view (besides "action", which is a list of ids). */
+const viewWhere: Record<Exclude<(typeof VIEWS)[number], "all" | "action">, ReturnType<typeof sql>> = {
+  unpaid: sql`status = 'pending_payment'`,
+  paid: sql`status = 'paid'`,
+  printer: sql`status = 'in_production'`,
+  shipped: sql`status = 'shipped'`,
+  delivered: sql`status = 'delivered'`,
+  closed: sql`status IN ('cancelled','refunded','expired')`,
+};
 
 function rowOf(o: Order, job: PrintJob | undefined) {
   const a = o.shippingAddress as { fullName?: string; phone?: string; line1?: string; line2?: string; city?: string; province?: string; postalCode?: string };
@@ -261,6 +282,7 @@ function rowOf(o: Order, job: PrintJob | undefined) {
     total: o.totalMinor,
     paymentProvider: o.paymentProvider,
     livemode: o.livemode,
+    tags: o.tags ?? [],
     print: job ? { state: job.state, version: job.version, problems: ((job.problems as unknown[]) ?? []).length, lowDpi: job.lowDpiCount } : null,
   };
 }
@@ -271,45 +293,174 @@ adminConsoleRouter.get(
     const db = requireOpsDb();
     const qp = listQuery.safeParse(req.query);
     if (!qp.success) return res.status(400).json({ error: "Invalid filters" });
-    const { view, q, page, test } = qp.data;
-    const conds = [test === "1" ? sql`true` : sql`(${orders.livemode} = true OR ${orders.status} = 'pending_payment')`];
+    const { view, q, page, test, tag, city, period } = qp.data;
+    // test orders stay out unless asked for; an unpaid one shows either way
+    const base = test === "1" ? sql`true` : sql`(livemode = true OR status = 'pending_payment')`;
     const actionIds = Array.from(new Set((await needsAction(db)).map((a) => a.orderId)));
-    if (view === "action") {
-      const ids = actionIds;
-      if (!ids.length) return res.json({ rows: [], total: 0, page, pageSize: 25 });
-      conds.push(inArray(orders.id, ids));
-    } else if (view === "transfer") conds.push(sql`${orders.status} = 'pending_payment' AND ${orders.paymentProvider} = 'bank_transfer'`);
-    else if (view === "ready") conds.push(sql`${orders.status} = 'paid'`);
-    else if (view === "printer") conds.push(sql`${orders.status} = 'in_production'`);
-    else if (view === "shipped") conds.push(sql`${orders.status} = 'shipped'`);
+
+    // filters that apply to every view (and so to the tab counts)
+    const filters = [base];
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, (c) => "\\" + c)}%`;
       const digits = q.replace(/\D/g, "");
-      conds.push(
-        sql`(${orders.orderNumber} ILIKE ${like} OR ${orders.contactEmail} ILIKE ${like} OR ${orders.shippingAddress}->>'fullName' ILIKE ${like}
-             OR ${orders.shippingAddress}->>'city' ILIKE ${like} ${digits.length >= 4 ? sql`OR regexp_replace(${orders.contactPhone}, '\\D', '', 'g') LIKE ${"%" + digits.slice(-7) + "%"}` : sql``})`,
+      filters.push(
+        sql`(order_number ILIKE ${like} OR contact_email ILIKE ${like} OR contact_name ILIKE ${like} OR shipping_address->>'fullName' ILIKE ${like}
+             OR shipping_address->>'city' ILIKE ${like} ${digits.length >= 4 ? sql`OR regexp_replace(contact_phone, '\\D', '', 'g') LIKE ${"%" + digits.slice(-7) + "%"}` : sql``})`,
       );
     }
-    const where = and(...conds);
+    if (tag) filters.push(sql`${tag.toLowerCase()} = ANY(tags)`);
+    if (city) filters.push(sql`lower(shipping_address->>'city') = ${city.toLowerCase()}`);
+    if (period) {
+      const from = period === "today" ? pktMidnight(Date.now()) : Date.now() - (period === "7d" ? 7 : 30) * DAY;
+      filters.push(sql`created_at >= ${new Date(from)}`);
+    }
+    const shared = sql.join(filters, sql` AND `);
+    const actionSql = actionIds.length ? sql`id IN (${sql.join(actionIds.map((id) => sql`${id}`), sql`, `)})` : sql`false`;
+    const where = view === "all" ? shared : view === "action" ? sql`${shared} AND ${actionSql}` : sql`${shared} AND ${viewWhere[view]}`;
+
     const [{ count }] = await rows<{ count: number }>(db, sql`SELECT count(*)::int AS count FROM orders WHERE ${where}`);
-    const list = await db.select().from(orders).where(where).orderBy(desc(orders.createdAt)).limit(25).offset((page - 1) * 25);
+    const list = await db
+      .select()
+      .from(orders)
+      .where(sql`${where}`)
+      .orderBy(desc(orders.createdAt))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE);
     const jobs = await latestJobs(db, list.map((o) => o.id));
-    const counts = await rows(
+    const [counts] = await rows<Record<string, number>>(
       db,
-      sql`SELECT
-            count(*) FILTER (WHERE status = 'pending_payment' AND payment_provider = 'bank_transfer')::int AS transfer,
-            count(*) FILTER (WHERE status = 'paid')::int AS ready,
-            count(*) FILTER (WHERE status = 'in_production')::int AS printer,
-            count(*) FILTER (WHERE status = 'shipped')::int AS shipped
-          FROM orders WHERE ${test === "1" ? sql`true` : sql`livemode = true OR status = 'pending_payment'`}`,
+      sql`SELECT count(*)::int AS all,
+            count(*) FILTER (WHERE ${actionSql})::int AS action,
+            count(*) FILTER (WHERE ${viewWhere.unpaid})::int AS unpaid,
+            count(*) FILTER (WHERE ${viewWhere.paid})::int AS paid,
+            count(*) FILTER (WHERE ${viewWhere.printer})::int AS printer,
+            count(*) FILTER (WHERE ${viewWhere.shipped})::int AS shipped,
+            count(*) FILTER (WHERE ${viewWhere.delivered})::int AS delivered,
+            count(*) FILTER (WHERE ${viewWhere.closed})::int AS closed
+          FROM orders WHERE ${shared}`,
     );
+    // for the Tag and City filters: what the team has used, most used first
+    const [tagRows, cityRows] = await Promise.all([
+      rows<{ tag: string; n: number }>(db, sql`SELECT t AS tag, count(*)::int AS n FROM orders, unnest(tags) AS t WHERE ${base} GROUP BY t ORDER BY n DESC, t LIMIT 40`),
+      rows<{ city: string; n: number }>(
+        db,
+        sql`SELECT initcap(lower(shipping_address->>'city')) AS city, count(*)::int AS n FROM orders WHERE ${base} AND coalesce(shipping_address->>'city','') <> '' GROUP BY 1 ORDER BY n DESC, 1 LIMIT 30`,
+      ),
+    ]);
     res.json({
       rows: list.map((o) => rowOf(o, jobs.get(o.id))),
       total: count,
       page,
-      pageSize: 25,
-      counts: { ...counts[0], action: actionIds.length },
+      pageSize: PAGE_SIZE,
+      counts,
+      tags: tagRows.map((r) => r.tag),
+      cities: cityRows.map((r) => r.city),
+      today: await todayStrip(db, base, isOwner(req)),
     });
+  }),
+);
+
+/**
+ * The "Today at a glance" strip over the list (canvas O1): what came in
+ * today, what is waiting on whom, and how long the oldest has waited. Money
+ * only for the Owner.
+ */
+async function todayStrip(db: OpsDb, base: ReturnType<typeof sql>, owner: boolean) {
+  const midnight = new Date(pktMidnight(Date.now()));
+  const yesterday = new Date(midnight.getTime() - DAY);
+  const soon = new Date(Date.now() + DAY - DELIVERY_PROMISE_DAYS * DAY);
+  const [r] = await rows<Record<string, unknown>>(
+    db,
+    sql`SELECT
+          count(*) FILTER (WHERE created_at >= ${midnight})::int AS orders_today,
+          count(*) FILTER (WHERE created_at >= ${yesterday} AND created_at < ${midnight})::int AS orders_yesterday,
+          count(*) FILTER (WHERE paid_at >= ${midnight})::int AS paid_today,
+          coalesce(sum(total_minor) FILTER (WHERE paid_at >= ${midnight}), 0)::bigint AS paid_today_minor,
+          count(*) FILTER (WHERE status = 'pending_payment')::int AS unpaid,
+          min(created_at) FILTER (WHERE status = 'pending_payment') AS unpaid_oldest,
+          count(*) FILTER (WHERE status = 'paid')::int AS to_print,
+          count(*) FILTER (WHERE status = 'paid' AND paid_at < ${soon})::int AS to_print_late,
+          count(*) FILTER (WHERE status = 'in_production')::int AS at_printer,
+          min(updated_at) FILTER (WHERE status = 'in_production') AS at_printer_oldest,
+          count(*) FILTER (WHERE status = 'delivered' AND updated_at >= now() - interval '7 days')::int AS delivered_week
+        FROM orders WHERE ${base}`,
+  );
+  const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
+  return {
+    ordersToday: num(r.orders_today),
+    ordersYesterday: num(r.orders_yesterday),
+    paidToday: num(r.paid_today),
+    paidTodayMinor: owner ? num(r.paid_today_minor) : null,
+    unpaid: num(r.unpaid),
+    unpaidOldest: iso(r.unpaid_oldest),
+    toPrint: num(r.to_print),
+    toPrintLate: num(r.to_print_late),
+    atPrinter: num(r.at_printer),
+    atPrinterOldest: iso(r.at_printer_oldest),
+    deliveredWeek: num(r.delivered_week),
+  };
+}
+
+/** The newer and older order next to this one in the All list (test orders only beside test orders). */
+async function neighboursOf(db: OpsDb, o: Order) {
+  const scope = o.livemode ? sql`(livemode = true OR status = 'pending_payment')` : sql`true`;
+  const [newer] = await rows<{ id: string; order_number: string }>(
+    db,
+    sql`SELECT id, order_number FROM orders WHERE ${scope} AND (created_at, id) > (${o.createdAt}, ${o.id}) ORDER BY created_at, id LIMIT 1`,
+  );
+  const [older] = await rows<{ id: string; order_number: string }>(
+    db,
+    sql`SELECT id, order_number FROM orders WHERE ${scope} AND (created_at, id) < (${o.createdAt}, ${o.id}) ORDER BY created_at DESC, id DESC LIMIT 1`,
+  );
+  const pick = (r?: { id: string; order_number: string }) => (r ? { id: r.id, orderNumber: r.order_number } : null);
+  return { newer: pick(newer), older: pick(older) };
+}
+
+/* ── tags (shared/order-tags.ts) ───────────────────────────────── */
+
+/** Save one order's tags and note what changed on its timeline (staff only; customers never see kind "tag"). */
+async function saveTags(req: Request, order: Order, next: string[]) {
+  const db = requireOpsDb();
+  const before = order.tags ?? [];
+  const added = next.filter((t) => !before.includes(t));
+  const removed = before.filter((t) => !next.includes(t));
+  if (!added.length && !removed.length) return before;
+  await db.update(orders).set({ tags: next }).where(eq(orders.id, order.id));
+  const who = req.staff?.name || req.staff?.email || "staff";
+  const note = [added.length ? `Tag added: ${added.join(", ")}` : "", removed.length ? `Tag removed: ${removed.join(", ")}` : ""].filter(Boolean).join(" · ");
+  await storage.addOrderEvent({ orderId: order.id, kind: "tag", actor: "admin", note: `${note} (${who})` });
+  void audit(req, "order.tags", { type: "order", id: order.id }, { added: added.join(", "), removed: removed.join(", ") });
+  return next;
+}
+
+adminConsoleRouter.put(
+  "/api/admin/ops/orders/:id/tags",
+  asyncHandler(async (req, res) => {
+    const body = parse(setTagsSchema, req.body, res);
+    if (!body) return;
+    const db = requireOpsDb();
+    const [order] = await db.select().from(orders).where(eq(orders.id, req.params.id)).limit(1);
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    res.json({ tags: await saveTags(req, order, cleanTags(body.tags)) });
+  }),
+);
+
+adminConsoleRouter.post(
+  "/api/admin/ops/orders/tags",
+  asyncHandler(async (req, res) => {
+    const body = parse(bulkTagsSchema, req.body, res);
+    if (!body) return;
+    const db = requireOpsDb();
+    const list = await db.select().from(orders).where(inArray(orders.id, body.ids));
+    let changed = 0;
+    for (const o of list) {
+      const next = applyTagChange(o.tags ?? [], body.add, body.remove);
+      if (next.join("|") !== (o.tags ?? []).join("|")) {
+        await saveTags(req, o, next);
+        changed++;
+      }
+    }
+    res.json({ changed, of: list.length });
   }),
 );
 
@@ -345,6 +496,10 @@ adminConsoleRouter.get(
       // the three customer messages, filled in, with WhatsApp/email links (docs/adr/025)
       messages: await messagesForOrder(db, order),
       canSeeMoney: isOwner(req),
+      // the arrows by the order number: the orders just above and below in the All list
+      neighbours: await neighboursOf(db, order),
+      // tags the team already uses, offered under "Add a tag"
+      knownTags: (await rows<{ tag: string }>(db, sql`SELECT t AS tag FROM orders, unnest(tags) AS t GROUP BY t ORDER BY count(*) DESC, t LIMIT 12`)).map((r) => r.tag),
     });
   }),
 );
