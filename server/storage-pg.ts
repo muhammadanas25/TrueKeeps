@@ -54,10 +54,14 @@ import {
   type NewUploadBatch,
   type Feedback,
   type NewFeedback,
+  reviews,
+  type Review,
+  type NewReview,
 } from "@shared/schema";
 import type { BuilderDocument } from "@shared/document";
 import type { OrderStatus } from "@shared/orders";
 import type { FeedbackStatus } from "@shared/feedback";
+import type { ReviewStatus } from "@shared/reviews";
 import { getDb } from "./db";
 import { SEED_THEMES, denormalise, type IStorage, type ProjectFull, type ProjectSummary, type SaveDocumentResult } from "./storage";
 
@@ -356,6 +360,32 @@ export class DrizzleStorage implements IStorage {
   async setFeedbackStatus(id: string, status: FeedbackStatus): Promise<Feedback | undefined> {
     const [row] = await this.db.update(feedback).set({ status }).where(eq(feedback.id, id)).returning();
     return row;
+  }
+
+  async createReview(row: NewReview): Promise<Review> {
+    const [saved] = await this.db.insert(reviews).values(row).returning();
+    return saved;
+  }
+
+  async listReviews(opts: { status?: ReviewStatus; onHome?: boolean; limit: number }): Promise<Review[]> {
+    const where = [opts.status ? eq(reviews.status, opts.status) : undefined, opts.onHome === undefined ? undefined : eq(reviews.onHome, opts.onHome)].filter(Boolean);
+    const q = this.db.select().from(reviews);
+    return (where.length ? q.where(and(...where)) : q).orderBy(desc(reviews.createdAt)).limit(opts.limit);
+  }
+
+  async getReview(id: string): Promise<Review | undefined> {
+    const [row] = await this.db.select().from(reviews).where(eq(reviews.id, id));
+    return row;
+  }
+
+  async updateReview(id: string, patch: Partial<Pick<Review, "status" | "onHome" | "media" | "reviewedBy" | "publishedAt">>): Promise<Review | undefined> {
+    const [row] = await this.db.update(reviews).set(patch).where(eq(reviews.id, id)).returning();
+    return row;
+  }
+
+  async deleteReview(id: string): Promise<boolean> {
+    const rows = await this.db.delete(reviews).where(eq(reviews.id, id)).returning({ id: reviews.id });
+    return rows.length > 0;
   }
 
   async getSetting(key: string): Promise<unknown> {

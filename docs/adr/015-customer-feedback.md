@@ -62,3 +62,10 @@ publish what you write." If they are ever shown publicly, that line must
 change first and customers must be told before they write. The API
 (`/api/feedback`), the `feedback` table and the code keep their names, so
 there is no migration.
+
+## Update 2026-11-30: superseded by public reviews (ADR 031)
+
+`/review` is now the public review page. Reviews show on the website only
+after the team publishes them in Admin › Reviews. The private form and its
+standalone inbox are gone. Messages already sent stay readable under Admin ›
+Reviews › Older messages, and the `feedback` table and API stay.

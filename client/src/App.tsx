@@ -27,8 +27,7 @@ const Order = lazy(() => import("@/pages/order"));
 const AdminOrders = lazy(() => import("@/pages/admin-orders"));
 const AdminConsole = lazy(() => import("@/features/admin"));
 const Partners = lazy(() => import("@/features/partners"));
-const Feedback = lazy(() => import("@/features/feedback"));
-const AdminFeedback = lazy(() => import("@/pages/admin-feedback"));
+const ReviewPage = lazy(() => import("@/features/reviews"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 const AuthDone = lazy(() => import("@/pages/auth-done"));
 const UploadNotices = lazy(() => import("@/features/builder/upload/UploadNotices"));
@@ -137,10 +136,10 @@ function Router() {
         <Route path="/orders/:id" component={Order} />
         {/* the previous single-page orders console, kept while its tools move into the new admin */}
         <Route path="/admin/legacy-orders" component={AdminOrders} />
-        {/* private customer reviews (docs/adr/015); the first addresses redirect */}
-        <Route path="/review" component={Feedback} />
+        {/* public reviews, shown after the team approves them in Admin › Reviews (docs/adr/031);
+            the older addresses redirect */}
+        <Route path="/review" component={ReviewPage} />
         <Route path="/partners" component={Partners} />
-        <Route path="/admin/reviews" component={AdminFeedback} />
         <Route path="/feedback">
           <RedirectKeepingQuery to="/review" />
         </Route>

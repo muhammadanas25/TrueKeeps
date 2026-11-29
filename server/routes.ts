@@ -24,6 +24,7 @@ import { uploadsRouter } from "./routes/uploads";
 import { uploadMetricsRouter } from "./routes/upload-metrics";
 import { ordersRouter } from "./routes/orders";
 import { feedbackRouter } from "./routes/feedback";
+import { reviewsRouter } from "./routes/reviews";
 import { staffAuthRouter } from "./routes/staff-auth";
 import { adminConsoleRouter } from "./routes/admin-console";
 import { whatsappWebhookRouter } from "./routes/webhooks-whatsapp";
@@ -68,6 +69,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.use(uploadMetricsRouter);
   app.use(ordersRouter);
   app.use(feedbackRouter);
+  // public reviews: sending, the published list, moderation (docs/adr/031)
+  app.use(reviewsRouter);
 
   // unknown /api paths must never fall through to the SPA index.html
   app.use("/api", (_req, res) => {

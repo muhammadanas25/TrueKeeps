@@ -36,10 +36,13 @@ import {
   type NewUploadBatch,
   type Feedback,
   type NewFeedback,
+  type Review,
+  type NewReview,
 } from "@shared/schema";
 import type { OrderStatus } from "@shared/orders";
 import type { BuilderDocument } from "@shared/document";
 import type { FeedbackStatus } from "@shared/feedback";
+import type { ReviewStatus } from "@shared/reviews";
 import { randomUUID } from "crypto";
 import { DrizzleStorage } from "./storage-pg";
 import { memDb } from "./mem-db";
@@ -151,6 +154,15 @@ export interface IStorage {
   /** Returns the updated row, or undefined when the id doesn't exist. */
   setFeedbackStatus(id: string, status: FeedbackStatus): Promise<Feedback | undefined>;
 
+  /* ── public reviews (docs/adr/031) ── */
+  createReview(row: NewReview): Promise<Review>;
+  /** Newest first; `status` and `onHome` narrow the list. */
+  listReviews(opts: { status?: ReviewStatus; onHome?: boolean; limit: number }): Promise<Review[]>;
+  getReview(id: string): Promise<Review | undefined>;
+  /** Returns the updated row, or undefined when the id doesn't exist. */
+  updateReview(id: string, patch: Partial<Pick<Review, "status" | "onHome" | "media" | "reviewedBy" | "publishedAt">>): Promise<Review | undefined>;
+  deleteReview(id: string): Promise<boolean>;
+
   /* ── owner switches (app_settings), e.g. payment methods ── */
   /** The stored value, or undefined when it was never set. */
   getSetting(key: string): Promise<unknown>;
@@ -219,6 +231,7 @@ export class MemStorage implements IStorage {
   private uploadedPhotos: Map<string, UploadedPhoto>;
   private uploadBatches = new Map<string, UploadBatch>();
   private feedbackRows = new Map<string, Feedback>();
+  private reviewRows = new Map<string, Review>();
   private settings = new Map<string, unknown>();
 
   constructor() {
@@ -597,6 +610,50 @@ export class MemStorage implements IStorage {
     const next = { ...row, status };
     this.feedbackRows.set(id, next);
     return next;
+  }
+
+  async createReview(row: NewReview): Promise<Review> {
+    const saved: Review = {
+      id: row.id ?? randomUUID(),
+      userId: row.userId ?? null,
+      name: row.name ?? null,
+      anonymous: row.anonymous ?? false,
+      rating: row.rating,
+      body: row.body,
+      media: row.media ?? [],
+      orderNumber: row.orderNumber ?? null,
+      fromPath: row.fromPath ?? null,
+      status: row.status ?? "pending",
+      onHome: row.onHome ?? false,
+      reviewedBy: row.reviewedBy ?? null,
+      publishedAt: row.publishedAt ?? null,
+      createdAt: new Date(),
+    };
+    this.reviewRows.set(saved.id, saved);
+    return saved;
+  }
+
+  async listReviews(opts: { status?: ReviewStatus; onHome?: boolean; limit: number }): Promise<Review[]> {
+    return Array.from(this.reviewRows.values())
+      .filter((r) => (!opts.status || r.status === opts.status) && (opts.onHome === undefined || r.onHome === opts.onHome))
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, opts.limit);
+  }
+
+  async getReview(id: string): Promise<Review | undefined> {
+    return this.reviewRows.get(id);
+  }
+
+  async updateReview(id: string, patch: Partial<Pick<Review, "status" | "onHome" | "media" | "reviewedBy" | "publishedAt">>): Promise<Review | undefined> {
+    const row = this.reviewRows.get(id);
+    if (!row) return undefined;
+    const next = { ...row, ...patch };
+    this.reviewRows.set(id, next);
+    return next;
+  }
+
+  async deleteReview(id: string): Promise<boolean> {
+    return this.reviewRows.delete(id);
   }
 
   async getSetting(key: string): Promise<unknown> {

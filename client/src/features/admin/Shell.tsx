@@ -18,7 +18,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bell, Handshake, Home, LogOut, Package, Printer, Settings, ShieldCheck, Star, Tag } from "lucide-react";
+import { BarChart3, Bell, Handshake, Home, LogOut, MessageSquareQuote, Package, Printer, Settings, ShieldCheck, Tag } from "lucide-react";
 import { ROLE_LABEL, elevationLabel } from "@shared/ops";
 import { adminFetch, AdminError, STEP_UP_EVENT, useAdminQuery, type StaffMe } from "./api";
 import "./admin.css";
@@ -29,6 +29,8 @@ const NAV = [
   { href: "/print", label: "Print queue", icon: Printer, owner: false },
   { href: "/analytics", label: "Analytics", icon: BarChart3, owner: true },
   { href: "/notifications", label: "Notifications", icon: Bell, owner: false },
+  // approve customer reviews before they show on /review (docs/adr/031)
+  { href: "/reviews", label: "Reviews", icon: MessageSquareQuote, owner: false },
   { href: "/promos", label: "Promo codes", icon: Tag, owner: true },
   { href: "/affiliates", label: "Affiliates", icon: Handshake, owner: true },
   { href: "/team", label: "Team & security", icon: ShieldCheck, owner: true },
@@ -187,10 +189,6 @@ function Nav({ me, path }: { me: StaffMe; path: string }) {
             {n.label}
           </Link>
         ))}
-        <a href="/admin/reviews">
-          <Star size={18} aria-hidden />
-          Reviews
-        </a>
         <div className="oc-who">
           <b>{me.name || me.email}</b>
           <span>
@@ -262,9 +260,6 @@ export function MorePage({ me }: { me: StaffMe }) {
             <n.icon size={18} aria-hidden /> {n.label}
           </Link>
         ))}
-        <a className="oc-btn" href="/admin/reviews" style={{ justifyContent: "flex-start" }}>
-          <Star size={18} aria-hidden /> Reviews
-        </a>
       </div>
     </>
   );

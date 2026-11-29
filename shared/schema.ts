@@ -512,6 +512,38 @@ export const feedback = pgTable(
 );
 
 /**
+ * Public reviews from /review (docs/adr/031, shared/reviews.ts). Every row
+ * arrives `pending` and shows nowhere until the team publishes it in
+ * Admin › Reviews; `on_home` marks a published one for the home page.
+ * `media` is the list of files sent with it (ReviewMedia), in private
+ * storage, served only through signed links and only once published.
+ */
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuidPk(),
+    userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+    /** null when the customer stayed anonymous */
+    name: text("name"),
+    anonymous: boolean("anonymous").notNull().default(false),
+    /** 1 to 5 */
+    rating: integer("rating").notNull(),
+    body: text("body").notNull(),
+    media: jsonb("media").notNull().default(sql`'[]'::jsonb`),
+    orderNumber: text("order_number"),
+    fromPath: text("from_path"),
+    /** `pending` | `published` | `hidden` */
+    status: text("status").notNull().default("pending"),
+    onHome: boolean("on_home").notNull().default(false),
+    /** who published or hid it last, and when it was first published */
+    reviewedBy: text("reviewed_by"),
+    publishedAt: ts("published_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("reviews_status_created_idx").on(t.status, t.createdAt)],
+);
+
+/**
  * Small switches the owner changes from the admin, one row per key, e.g.
  * "payments" → { card, bankTransfer } (shared/payments.ts). A table rather
  * than environment variables so a switch needs no redeploy.
@@ -1057,5 +1089,7 @@ export type NewOrderEvent = typeof orderEvents.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type NewPayment = typeof payments.$inferInsert;
 export type Feedback = typeof feedback.$inferSelect;
+export type Review = typeof reviews.$inferSelect;
+export type NewReview = typeof reviews.$inferInsert;
 export type NewFeedback = typeof feedback.$inferInsert;
 export type AppSetting = typeof appSettings.$inferSelect;

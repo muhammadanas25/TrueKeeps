@@ -295,7 +295,7 @@ const HOME_META: PageMeta = {
   path: "/",
   title: "TrueKeeps | Photo Books in Pakistan, Designed for You",
   description:
-    "Turn the photos on your phone into a printed photo book. Design it yourself in minutes or let us create it for you, with delivery across Pakistan.",
+    "Make a printed photo album online in minutes, with a live preview. Delivery across Pakistan.",
   ogImage: SITE.defaultOgImage,
   jsonLd: [ORGANIZATION, WEBSITE],
 };
@@ -389,8 +389,9 @@ const APP_PAGES: PageMeta[] = [
   {
     ...DEFAULT_META,
     path: "/review",
-    title: `Leave a review | ${SITE.name}`,
-    description: `Tell the ${SITE.name} team how making your photo book went: what you loved, what went wrong, or an idea. Reviews are private.`,
+    title: `Reviews | ${SITE.name}`,
+    // the public review page (docs/adr/031); reviews show only after the team checks them
+    description: "Got your album? Tell us how it feels. Read reviews from people who made an album with us.",
   },
 ];
 

@@ -235,6 +235,40 @@ export function feedbackReceivedEmail(params: {
 }
 
 /**
+ * A review arrived on /review and waits for the team to publish it
+ * (docs/adr/031). Customer text is escaped.
+ */
+export function reviewReceivedEmail(params: { name: string; rating: number; body: string; files: number; orderNumber: string | null; adminUrl: string }) {
+  const { name, rating, body, files, orderNumber, adminUrl } = params;
+  const stars = `${rating} of 5`;
+  const rows: Array<[string, string | null]> = [
+    ["From", name],
+    ["Stars", stars],
+    ["Photos or videos", files ? String(files) : null],
+    ["Order", orderNumber],
+  ];
+  const facts = rows
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<b>${k}:</b> ${escapeHtml(v!)}`)
+    .join("<br>");
+  const text = escapeHtml(body).replace(/\n/g, "<br>");
+  return {
+    subject: `New review to approve: ${stars} from ${name}`,
+    html: shell(
+      "New review to approve",
+      para(facts) +
+        `<tr><td style="font-size:16px;line-height:26px;padding:14px 16px;margin-top:8px;background:${BRAND.paper};border-radius:10px">${text}</td></tr>` +
+        para("It shows on the website only after you publish it.") +
+        button(adminUrl, "Open reviews"),
+    ),
+    text:
+      `New review to approve\n\n` +
+      rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n") +
+      `\n\n${body}\n\nIt shows on the website only after you publish it.\nOpen reviews: ${adminUrl}`,
+  };
+}
+
+/**
  * An affiliate was added (Admin › Affiliates): their link, what they earn and
  * where to see their numbers (docs/adr/022).
  */
