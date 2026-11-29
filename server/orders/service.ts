@@ -36,7 +36,7 @@
  * compare-and-set, so an overlapping run would be harmless anyway.
  */
 
-import { randomInt } from "crypto";
+import { formatOrderNumber, orderDay, ORDER_SERIAL_START } from "@shared/order-number";
 import type { Order } from "@shared/schema";
 import { coverPhotoIdOf, type BuilderDocument } from "@shared/document";
 import { printedPageCount, quote } from "@shared/pricing";
@@ -79,12 +79,14 @@ export class OrderError extends Error {
 
 /* ── order numbers ─────────────────────────────────────────────── */
 
-// Crockford-ish alphabet: no I/L/O/U/0/1 — readable over the phone.
-const ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
-function newOrderNumber(): string {
-  let s = "";
-  for (let i = 0; i < 6; i++) s += ALPHABET[randomInt(ALPHABET.length)];
-  return `TK-${s}`;
+/**
+ * TK-301126-100: the Pakistan date, then that day's count from 100
+ * (shared/order-number.ts, docs/adr/029). The count is taken from the
+ * database before the insert, so a retry after a clash takes a fresh one.
+ */
+async function newOrderNumber(now = new Date()): Promise<string> {
+  const day = orderDay(now);
+  return formatOrderNumber(day.label, await storage.nextOrderSerial(day.key, ORDER_SERIAL_START));
 }
 
 const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === "23505";
@@ -213,13 +215,13 @@ export async function createOrder(
   }
   const discountMinor = promo?.discountMinor ?? 0;
 
-  // 3. insert (retry on the astronomically rare order-number collision)
+  // 3. insert (retry on a clash; the unique index is the last word on numbers)
   let order: Order | undefined;
   for (let attempt = 0; attempt < 5 && !order; attempt++) {
     try {
       order = await storage.createOrder(
         {
-          orderNumber: newOrderNumber(),
+          orderNumber: await newOrderNumber(),
           userId: user.id,
           projectId: body.projectId,
           status: "pending_payment",

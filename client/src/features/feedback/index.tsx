@@ -260,7 +260,7 @@ export default function FeedbackPage() {
                 <span>
                   Order number <i>(optional)</i>
                 </span>
-                <input maxLength={32} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="TK-XXXXXX" />
+                <input maxLength={32} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="TK-301126-100" />
                 <small>It's on your order confirmation email.</small>
               </label>
             ) : null}

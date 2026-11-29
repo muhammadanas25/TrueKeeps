@@ -43,7 +43,7 @@ const beaconLimiter = rateLimit({
 export function cleanPath(p: string): string {
   return (p.split("?")[0] || "/")
     .replace(/\/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "/:id")
-    .replace(/\/TK-[A-Z0-9]{4,}/g, "/:order")
+    .replace(/\/TK-(?:\d{6}-\d{3,}|[A-Z0-9]{4,})/g, "/:order")
     .slice(0, 200);
 }
 

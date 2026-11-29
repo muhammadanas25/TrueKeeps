@@ -31,6 +31,7 @@ import {
   users,
   orders,
   orderEvents,
+  orderCounters,
   payments,
   type Order,
   type NewOrder,
@@ -378,6 +379,17 @@ export class DrizzleStorage implements IStorage {
   }
 
   /* ── orders ───────────────────────────────────────── */
+
+  async nextOrderSerial(day: string, start: number): Promise<number> {
+    // one statement: the first call of the day inserts `start`, every later
+    // call (even at the same instant) bumps the row under its row lock
+    const rows = await this.db
+      .insert(orderCounters)
+      .values({ day, last: start })
+      .onConflictDoUpdate({ target: orderCounters.day, set: { last: sql`${orderCounters.last} + 1` } })
+      .returning({ last: orderCounters.last });
+    return rows[0].last;
+  }
 
   async createOrder(order: NewOrder, event: Omit<NewOrderEvent, "orderId">): Promise<Order> {
     return this.db.transaction(async (tx) => {

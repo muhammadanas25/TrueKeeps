@@ -52,6 +52,7 @@ import { DELIVERY_PROMISE_DAYS, FUNNEL_STEPS, NOTIFY_EVENTS, NOTIFY_EVENT_INFO, 
 import { formatPKR } from "@shared/pricing";
 import { promoInputSchema } from "@shared/promo";
 import { LIVE_ORDER_STATUSES } from "@shared/orders";
+import { printFileName } from "@shared/order-number";
 import { requireStaff, isOwner } from "../middleware/staff";
 import { requireOpsDb, type OpsDb } from "../ops/db";
 import { audit } from "../ops/audit";
@@ -357,10 +358,16 @@ adminConsoleRouter.get(
     const [job] = await db.select().from(printJobs).where(and(eq(printJobs.orderId, req.params.id), eq(printJobs.version, version))).limit(1);
     const file = job?.files?.find((f) => f.kind === req.params.kind);
     if (!job || job.state !== "checked" || !file) return res.status(404).json({ error: "No checked file" });
-    const [order] = await db.select({ n: orders.orderNumber }).from(orders).where(eq(orders.id, job.orderId)).limit(1);
+    const [order] = await db
+      .select({ n: orders.orderNumber, name: orders.contactName, address: orders.shippingAddress })
+      .from(orders)
+      .where(eq(orders.id, job.orderId))
+      .limit(1);
     // the stored name carries the type: interior.pdf, cover.pdf, jpegs.zip
     const ext = path.extname(file.key) || ".pdf";
-    const url = await mediaStore.signedDownload(file.key, `${order?.n ?? "order"}-v${version}-${file.kind}${ext}`, 15 * 60);
+    // Ayesha_Khan_TK-301126-100.zip (shared/order-number.ts)
+    const customer = order?.name ?? (order?.address as { fullName?: string } | undefined)?.fullName;
+    const url = await mediaStore.signedDownload(file.key, printFileName({ customer, orderNumber: order?.n ?? "order", kind: file.kind, version, ext }), 15 * 60);
     void audit(req, "print.download", { type: "order", id: job.orderId }, { version, kind: file.kind, sha256: file.sha256 });
     res.json({ url, sha256: file.sha256, bytes: file.bytes, expiresInSeconds: 15 * 60 });
   }),

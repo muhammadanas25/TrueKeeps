@@ -370,7 +370,7 @@ export const orders = pgTable(
   "orders",
   {
     id: uuidPk(),
-    /** human-facing reference, e.g. TK-7F3K9Q — also sent to Safepay */
+    /** human-facing reference, also sent to Safepay: TK-301126-100 (the date in Pakistan + that day's count, shared/order-number.ts); TK-7F3K9Q on orders before 2026-11-30 */
     orderNumber: text("order_number").notNull(),
     userId: varchar("user_id")
       .notNull()
@@ -412,6 +412,8 @@ export const orders = pgTable(
     idempotencyKey: text("idempotency_key").notNull(),
     courier: text("courier"),
     trackingNumber: text("tracking_number"),
+    /** staff labels, lower case (e.g. "rush", "reprint"); never shown to the customer (docs/adr/029) */
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     /** the promo code applied, upper case (shared/promo.ts); null = none */
     promoCode: text("promo_code"),
     /** what the code took off the book price; totalMinor is already net of it */
@@ -668,6 +670,17 @@ export const affiliatePayouts = pgTable(
   (t) => [index("affiliate_payouts_aff_idx").on(t.affiliateId, t.paidAt)],
 );
 export type AffiliatePayout = typeof affiliatePayouts.$inferSelect;
+
+/**
+ * One row per day (Pakistan time, "2026-11-30"): the last order serial
+ * handed out that day. Bumped with INSERT … ON CONFLICT DO UPDATE …
+ * RETURNING, so concurrent checkouts each get their own number
+ * (shared/order-number.ts, docs/adr/029).
+ */
+export const orderCounters = pgTable("order_counters", {
+  day: text("day").primaryKey(),
+  last: integer("last").notNull(),
+});
 
 export const appSettings = pgTable("app_settings", {
   key: text("key").primaryKey(),

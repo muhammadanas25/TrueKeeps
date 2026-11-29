@@ -17,10 +17,10 @@ import { ErrorNote, Loading } from "../parts";
 
 const SAMPLE = {
   name: "Sara",
-  orderNumber: "TK-8F2KQ7",
+  orderNumber: "TK-301126-104",
   courier: "TCS",
   tracking: "7712345678",
-  reviewUrl: "https://thetruekeeps.com/review?order=TK-8F2KQ7",
+  reviewUrl: "https://thetruekeeps.com/review?order=TK-301126-104",
   orderUrl: "https://thetruekeeps.com/orders/…",
   amount: "Rs 6,490",
   bankDetails: [`Bank: ${BANK_DETAILS.bankName}`, `Account title: ${BANK_DETAILS.accountTitle}`, `Account number: ${BANK_DETAILS.accountNumber}`, `IBAN: ${BANK_DETAILS.iban}`].join("\n"),

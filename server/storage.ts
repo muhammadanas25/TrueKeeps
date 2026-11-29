@@ -157,6 +157,12 @@ export interface IStorage {
   setSetting(key: string, value: unknown, updatedBy: string | null): Promise<void>;
 
   /* ── orders (Phase 2B) ── */
+  /**
+   * The next order serial for a Pakistan day ("2026-11-30"): `start` for the
+   * day's first order, then one more each call. Atomic across concurrent
+   * checkouts (shared/order-number.ts).
+   */
+  nextOrderSerial(day: string, start: number): Promise<number>;
   /** Insert an order and its `created` event together. */
   createOrder(order: NewOrder, event: Omit<NewOrderEvent, "orderId">): Promise<Order>;
   getOrder(id: string): Promise<Order | undefined>;
@@ -606,6 +612,13 @@ export class MemStorage implements IStorage {
   }
   /* ── orders ─────────────────────────────────────────── */
 
+  private orderSerials = new Map<string, number>();
+  async nextOrderSerial(day: string, start: number): Promise<number> {
+    const next = this.orderSerials.has(day) ? this.orderSerials.get(day)! + 1 : start;
+    this.orderSerials.set(day, next);
+    return next;
+  }
+
   async createOrder(input: NewOrder, event: Omit<NewOrderEvent, "orderId">): Promise<Order> {
     const now = new Date();
     for (const o of Array.from(this.orders.values())) {
@@ -623,6 +636,7 @@ export class MemStorage implements IStorage {
       livemode: false,
       courier: null,
       trackingNumber: null,
+      tags: [],
       paidAt: null,
       expiresAt: null,
       createdAt: now,
