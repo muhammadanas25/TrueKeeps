@@ -33,6 +33,15 @@ const BLUR_FLOOR = 60;
 /** Fewer measured photos than this: no blur verdicts at all. */
 const MIN_SAMPLE = 5;
 
+/**
+ * Blur flags are off for now (owner, 2026-11-30: "for now also remove looks
+ * blurry on upload"). Off here, they're off everywhere the flag shows: the
+ * photos step, the editor's Photos panel, the step 6 count and the order's
+ * record. Small-file flags stay. Set true to bring "Looks blurry" back; the
+ * sharpness is still measured while uploading, so nothing else changes.
+ */
+const FLAG_BLUR = false;
+
 export type PhotoFlag = "small" | "blurry";
 
 /** The median sharpness of these photos, or null when too few were measured. */
@@ -50,7 +59,7 @@ export function medianSharpness(photos: BuilderPhoto[]): number | null {
  */
 export function photoFlag(p: BuilderPhoto, median: number | null): PhotoFlag | null {
   if (p.w && p.h && Math.min(p.w, p.h) < SMALL_PX) return "small";
-  if (median !== null && typeof p.sharp === "number" && p.sharp < BLUR_FLOOR && p.sharp < median * BLUR_RATIO) return "blurry";
+  if (FLAG_BLUR && median !== null && typeof p.sharp === "number" && p.sharp < BLUR_FLOOR && p.sharp < median * BLUR_RATIO) return "blurry";
   return null;
 }
 
