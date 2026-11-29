@@ -7,7 +7,8 @@
  * disk, never held whole in memory:
  *   interior.pdf  one PDF page per book page, trim 12×12 in + 3 mm bleed
  *   cover.pdf     the front cover (page 1) and back cover (page 2), same trim
- *                 + bleed, each cover style drawn as the preview draws it
+ *                 + bleed, each cover style drawn as the preview draws it,
+ *                 and the spine (page 3), its width from the sheet count
  *
  * The print spec (trim, bleed) is PRINT_SPEC below; when the printer sends
  * theirs, that is the one place to change.
@@ -36,6 +37,8 @@ import sharp from "sharp";
 import type { BuilderDocument } from "@shared/document";
 import { bookTheme, contrastRatio, deriveTheme } from "../../client/src/features/builder/palette";
 import { LOGO_PATHS, LOGO_VIEWBOX } from "./logo";
+import { SPINE_END_CLEAR_IN, SPINE_TITLE_FRACTION, SPINE_TITLE_MAX_PT, sheetsFor, spineWidthMm } from "@shared/spine";
+import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { PATTERN_COVER_UNITS, PATTERN_PLATE, patternById, type CoverPattern } from "@shared/patterns";
 import { CAPTION_SIZE } from "../../client/src/features/builder/data";
 import { mediaStore } from "../media";
@@ -281,8 +284,6 @@ function drawPattern(pdf: Pdf, pat: CoverPattern, W: number, H: number, B: numbe
   pdf.restore();
 }
 
-/** Indigo, the logo's colour on a light cover (brand kit). */
-const LOGO_INDIGO = "#2A1E5C";
 
 /**
  * The logo's colour on a page (owner, 2026-11-22: "condition for logo with
@@ -291,6 +292,44 @@ const LOGO_INDIGO = "#2A1E5C";
  */
 export function logoColourOn(pageHex: string): string {
   return contrastRatio(LOGO_INDIGO, pageHex) >= 4.5 ? LOGO_INDIGO : "#FFFFFF";
+}
+
+/**
+ * The back cover's marks, as the "Album Back Template" places them
+ * (shared/back-cover.ts): the logo in the bottom left and the QR in the
+ * bottom right, 0.5 in in from the trim (not the bleed), sized from the
+ * template and scaled to this trim, so a different trim keeps the same
+ * proportions. Both take the page's logo colour; on a dark page the QR sits
+ * on a white tile so phones can read it.
+ */
+function drawBack(pdf: Pdf, W: number, H: number, B: number, pageHex: string): void {
+  const u = W / BACK_TRIM_IN; // points per template inch on this trim
+  const margin = BACK_MARGIN_IN * u;
+  const ink = logoColourOn(pageHex);
+  const bottom = B + H - margin;
+
+  // the logo, bottom left
+  const logoW = BACK_LOGO_W_IN * u;
+  const ls = logoW / LOGO_VIEWBOX.w;
+  pdf.save();
+  pdf.translate(B + margin, bottom - LOGO_VIEWBOX.h * ls).scale(ls);
+  for (const d of LOGO_PATHS) pdf.path(d).fill(ink);
+  pdf.restore();
+
+  // the QR, bottom right; on a dark page, Indigo on a white tile
+  const q = BACK_QR_IN * u;
+  const qx = B + W - margin - q;
+  const qy = bottom - q;
+  const onTile = ink !== LOGO_INDIGO;
+  if (onTile) {
+    const pad = QR_TILE_PAD_IN * u;
+    pdf.save().roundedRect(qx - pad, qy - pad, q + 2 * pad, q + 2 * pad, pad / 2).fill("#FFFFFF").restore();
+  }
+  const qs = q / QR_VIEWBOX;
+  pdf.save();
+  pdf.translate(qx, qy).scale(qs);
+  for (const d of QR_PATHS) pdf.path(d).fill(onTile ? LOGO_INDIGO : ink);
+  pdf.restore();
 }
 
 /** The cover photo cut to w × h inches at 300 DPI (cover-fit, centred), or null. */
@@ -350,9 +389,10 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
 }
 
 /**
- * Compose cover.pdf: page 1 the front, page 2 the back (owner, 2026-11-22:
- * the printer gets the cover and the back; the spine waits for the printer's
- * spine width, which depends on the paper and page count).
+ * Compose cover.pdf: page 1 the front, page 2 the back, page 3 the spine
+ * (owner, 2026-11-30: the spine is printed on the covers sheet, between back
+ * and front; its width is an estimate until the binder measures a book,
+ * shared/spine.ts).
  *
  * The front is drawn per cover style, with the same geometry as the preview
  * (builder.css / upload.css), so what was approved is what prints:
@@ -364,10 +404,14 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
  *                         on a plate whose top is on the 61.8% line
  *   older styles          the photo full-bleed with the title in a band at
  *                         the foot, as these books printed before
- * The back is the page colour with the logo 4 in wide, centred, 1 in up from
- * the bottom edge, indigo or white by contrast (logoColourOn).
+ * The back is the page colour with the "Album Back Template" marks: the logo
+ * bottom left, the QR bottom right (drawBack, shared/back-cover.ts), indigo
+ * or white by contrast (logoColourOn).
+ * Page 3 is the spine (drawSpine, shared/spine.ts): its width from the sheet
+ * count (`opts.sheets`, else the document's pages), the title in the book's
+ * heading font.
  */
-export async function composeCover(doc: BuilderDocument, manifest: PrintManifest, path: string): Promise<{ pages: number }> {
+export async function composeCover(doc: BuilderDocument, manifest: PrintManifest, path: string, opts: { sheets?: number } = {}): Promise<{ pages: number }> {
   const { pdf, W, H, B } = newPdf(`${doc.title || "TrueKeeps book"} (cover)`);
   const theme = bookTheme(doc.themeId, doc.pageColor);
   const file = streamTo(pdf, path);
@@ -423,15 +467,50 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
   // ── back: the page colour, or a patterned book's ground
   const backColour = style === "pattern" ? patternById(doc.coverPattern).ground : theme.page;
   addPage(pdf, W, H, B, backColour);
-  const logoW = 4 * inch;
-  const scale = logoW / LOGO_VIEWBOX.w;
-  const logoH = LOGO_VIEWBOX.h * scale;
-  pdf.save();
-  pdf.translate(B + (W - logoW) / 2, B + H - inch - logoH).scale(scale);
-  const colour = logoColourOn(backColour);
-  for (const d of LOGO_PATHS) pdf.path(d).fill(colour);
-  pdf.restore();
+  drawBack(pdf, W, H, B, backColour);
+
+  // ── spine (page 3): the back's colour, the title in the book's heading font
+  const spineInk = contrastRatio(theme.ink, backColour) >= 4.5 ? theme.ink : logoColourOn(backColour);
+  drawSpine(pdf, H, B, spineWidthMm(opts.sheets ?? sheetsFor(doc.pages?.length ?? 0)) * MM, backColour, spineInk, doc.title ?? "", fonts.head);
 
   await file.end();
-  return { pages: 2 };
+  return { pages: 3 };
+}
+
+/**
+ * The spine as its own PDF page (shared/spine.ts): S wide by the cover's
+ * height, with the 3 mm bleed all round, in the back cover's colour, so the
+ * covers sheet reads back | spine | front as one wrap (jpegs.ts).
+ *
+ * The title runs top to bottom (rotated a quarter turn clockwise), centred,
+ * set at half the spine's width up to SPINE_TITLE_MAX_PT, and shrunk to fit
+ * between 0.5 in clear ends. Its capitals are centred across the spine, using
+ * the font's own cap height, so it sits in the middle whatever the face.
+ */
+function drawSpine(pdf: Pdf, H: number, B: number, S: number, ground: string, ink: string, title: string, font: string): void {
+  pdf.addPage({ size: [S + 2 * B, H + 2 * B], margin: 0 });
+  const dict = (pdf.page as unknown as { dictionary: { data: Record<string, unknown> } }).dictionary.data;
+  dict.TrimBox = [B, B, B + S, B + H];
+  dict.BleedBox = [0, 0, S + 2 * B, H + 2 * B];
+  pdf.rect(0, 0, S + 2 * B, H + 2 * B).fill(ground);
+  const text = title.trim();
+  if (!text) return;
+
+  const room = H - 2 * SPINE_END_CLEAR_IN * PT_PER_IN;
+  let size = Math.min(S * SPINE_TITLE_FRACTION, SPINE_TITLE_MAX_PT);
+  pdf.font(font).fontSize(size);
+  const w = pdf.widthOfString(text);
+  if (w > room) {
+    size *= room / w;
+    pdf.fontSize(size);
+  }
+  const width = pdf.widthOfString(text);
+  // pdfkit puts the baseline at y + ascender; centre the capitals on the axis
+  const f = (pdf as unknown as { _font: { ascender: number; capHeight?: number } })._font;
+  const asc = (f.ascender / 1000) * size;
+  const cap = ((f.capHeight || f.ascender * 0.7) / 1000) * size;
+  pdf.save();
+  pdf.translate(B + S / 2, B + H / 2).rotate(90);
+  pdf.fillColor(ink).text(text, -width / 2, -asc + cap / 2, { lineBreak: false });
+  pdf.restore();
 }

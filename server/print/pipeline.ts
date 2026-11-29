@@ -142,7 +142,8 @@ async function buildJob(data: unknown): Promise<void> {
     const interiorPath = path.join(work, "interior.pdf");
     const coverPath = path.join(work, "cover.pdf");
     const interior = await composeInterior(doc, manifest, interiorPath);
-    const cover = await composeCover(doc, manifest, coverPath);
+    // the spine's width follows the sheets actually printed (shared/spine.ts)
+    const cover = await composeCover(doc, manifest, coverPath, { sheets: Math.ceil(interior.pages / 2) });
     const zipPath = path.join(work, "jpegs.zip");
     // one JPEG per sheet (two pages side by side) at the owner's resolution (docs/adr/026)
     const printSettings = await getPrintSettings();

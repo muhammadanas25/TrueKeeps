@@ -13,8 +13,10 @@
  *    shipped (with courier and tracking right there), Mark delivered.
  *    Only the moves the order's rules allow (shared/orders.ts) are offered;
  *    "paid" is never set by hand except through Payment received
- *  - main column: the book and what was paid, the print files (downloads
- *    named Customer_Name_TK-….zip), the customer messages, the timeline
+ *  - main column: the book and what was paid, the print files (only the
+ *    printer's ZIP of JPEGs, the PDFs only for an old version without one;
+ *    downloads named Customer_Name_TK-….zip), the customer messages, the
+ *    timeline
  *  - side column: tags, the customer (Call / WhatsApp / Copy), where it
  *    ships (Copy / Maps, then courier and tracking), the affiliate
  */
@@ -569,7 +571,10 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
         <>
           {job.state === "failed" ? <p className="oc-note bad">Failed after {job.attempts} tries: {job.lastError}</p> : null}
           {job.state !== "checked" && job.state !== "failed" ? <p className="oc-sub">Working on it (try {job.attempts}). This page refreshes by itself.</p> : null}
-          {(job.files ?? []).map((f) => (
+          {/* Only the printer's ZIP of JPEGs (owner, 2026-11-30: "remove the pdf from
+              order admin page"). The two PDFs are still made, because the JPEGs are
+              rendered from them; they show only for an old version that has no ZIP. */}
+          {(job.files ?? []).filter((f, _i, all) => f.kind === "jpegs" || !all.some((x) => x.kind === "jpegs")).map((f) => (
             <div key={f.kind} className="oc-row" style={{ padding: 12, border: "1px solid #DEE2E1", borderRadius: 10 }}>
               <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <b style={{ color: "#2A1E5C", overflowWrap: "anywhere" }}>
@@ -578,7 +583,7 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
                 <div className="oc-small">
                   {f.kind === "jpegs"
                     ? f.sheets
-                      ? `Sheets for the printer: ${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether ? "1 sheet with both covers" : "front and back cover"} · ${f.dpi ?? 300} dpi`
+                      ? `Sheets for the printer: ${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether ? "1 cover sheet (back, spine, front)" : "front cover, spine and back cover"} · ${f.dpi ?? 300} dpi`
                       : `${f.pages} JPEGs: front cover, every page by sheet, back cover · 300 dpi (made before sheets)`
                     : f.kind === "cover"
                       ? `${f.pages} page${f.pages > 1 ? "s" : ""}${f.pages > 1 ? ": front, back" : ""}`

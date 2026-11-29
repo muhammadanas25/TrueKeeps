@@ -41,6 +41,7 @@ import {
 import { clampTilt, slotAspect, tiltCover } from "./print";
 import { contrastRatio, deriveTheme } from "./palette";
 import { LOGO_PATHS, LOGO_VIEWBOX } from "@shared/logo";
+import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { lookClasses, usePageLook } from "./looks";
 import { SlotHit } from "./reframe";
 import { hasImage, photoSources, type PhotoVariant } from "./upload/previews";
@@ -906,23 +907,47 @@ export function MiniBook({
 /* ── Back cover ─────────────────────────────────────────────── */
 
 /**
- * The back cover as it prints (server/print/pdf.ts composeCover, page 2):
- * the page colour, or a pattern cover's ground, with the logo 4 in wide on
- * the 12 in cover (a third), centred, 1 in up from the bottom edge (1/12),
- * in Indigo where it reads (WCAG 4.5:1) and white where it doesn't. Shown as
- * the last stop of the step 6 preview (owner, 2026-11-26).
+ * The back cover as it prints (server/print/pdf.ts composeCover, page 2), in
+ * the "Album Back Template" layout (owner, 2026-11-29; shared/back-cover.ts):
+ * the page colour, or a pattern cover's ground, with the logo in the bottom
+ * left and the QR to thetruekeeps.com in the bottom right, 0.5 in in from
+ * the edges of the 12 in cover. Everything is placed in % of the cover, so it
+ * scales with the preview. Colour follows the page: Indigo where it reads
+ * (WCAG 4.5:1), white where it doesn't, and on a dark page the QR sits on a
+ * white tile so a phone can read it. Shown as the last stop of the step 6
+ * preview (owner, 2026-11-26).
  */
 export function BackCoverFace({ theme, coverStyle }: { theme: BookTheme; coverStyle: CoverStyleId }) {
   const look = usePageLook();
   const ground = coverStyle === "pattern" ? patternById(look.coverPattern).ground : theme.page;
-  const ink = contrastRatio(ground, "#2A1E5C") >= 4.5 ? "#2A1E5C" : "#FFFFFF";
+  const ink = contrastRatio(ground, LOGO_INDIGO) >= 4.5 ? LOGO_INDIGO : "#FFFFFF";
+  const onTile = ink !== LOGO_INDIGO;
+  const pct = (inches: number) => `${(inches / BACK_TRIM_IN) * 100}%`;
+  const pad = onTile ? QR_TILE_PAD_IN : 0;
   return (
-    <div className="bb-back-cover" style={{ background: ground }} role="img" aria-label="Back cover with the truekeeps logo">
-      <svg className="bb-back-logo" viewBox={`0 0 ${LOGO_VIEWBOX.w} ${LOGO_VIEWBOX.h}`} aria-hidden="true">
+    <div className="bb-back-cover" style={{ background: ground }} role="img" aria-label="Back cover with the truekeeps logo and a QR code to our website">
+      <svg
+        className="bb-back-logo"
+        viewBox={`0 0 ${LOGO_VIEWBOX.w} ${LOGO_VIEWBOX.h}`}
+        style={{ left: pct(BACK_MARGIN_IN), bottom: pct(BACK_MARGIN_IN), width: pct(BACK_LOGO_W_IN) }}
+        aria-hidden="true"
+      >
         {LOGO_PATHS.map((d, k) => (
           <path key={k} d={d} fill={ink} />
         ))}
       </svg>
+      {/* the tile, when there is one, grows outward: the QR itself stays put */}
+      <span
+        className={"bb-back-qr" + (onTile ? " is-tile" : "")}
+        style={{ right: pct(BACK_MARGIN_IN - pad), bottom: pct(BACK_MARGIN_IN - pad), width: pct(BACK_QR_IN + 2 * pad), padding: pct(pad) }}
+        aria-hidden="true"
+      >
+        <svg viewBox={`0 0 ${QR_VIEWBOX} ${QR_VIEWBOX}`}>
+          {QR_PATHS.map((d, k) => (
+            <path key={k} d={d} fill={onTile ? LOGO_INDIGO : ink} />
+          ))}
+        </svg>
+      </span>
     </div>
   );
 }

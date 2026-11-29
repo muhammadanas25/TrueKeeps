@@ -90,10 +90,14 @@ button.ck-pill { cursor: pointer; }
 .ck-face { position: absolute; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .ck-front, .ck-back { inset: 0; border-radius: 1px 3px 3px 1px; }
 .ck-front { transform: translateZ(calc(var(--t) / 2)); }
-.ck-back { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 9%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+/* the back is BackCoverFace (book.tsx): the "Album Back Template" layout, placed inside */
+.ck-back { transform: rotateY(180deg) translateZ(calc(var(--t) / 2)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
 .ck-spine, .ck-edge { top: 0; height: 100%; width: var(--t); left: calc(50% - var(--t) / 2); }
 .ck-spine { transform: rotateY(-90deg) translateZ(calc(var(--w) / 2)); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.07); }
-.ck-spine span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 91.6%; /* 0.5 in clear at each end of 12 in */ }
+/* The title in the book's own typeface (LiveBook spineFont), sized from the
+   spine's thickness so a 5-sheet and a 16-sheet book keep the same proportion
+   (half the spine), within readable limits. 0.5 in clear at each end of 12 in. */
+.ck-spine span { writing-mode: vertical-rl; font-size: clamp(8px, calc(var(--t) * 0.5), 15px); line-height: 1; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: 91.6%; }
 /* page block: hairlines, because that's what paper edges look like from here */
 .ck-edge { transform: rotateY(90deg) translateZ(calc(var(--w) / 2)); background: repeating-linear-gradient(90deg, #F4F0EA 0 2px, #E4DDD2 2px 3px); }
 .ck-top, .ck-bottom { left: 0; width: 100%; height: var(--t); top: calc(50% - var(--t) / 2); background: repeating-linear-gradient(0deg, #F4F0EA 0 2px, #E4DDD2 2px 3px); }

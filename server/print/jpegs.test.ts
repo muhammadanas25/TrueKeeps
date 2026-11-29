@@ -14,6 +14,8 @@
  *    bottom rows (the top and bottom bleed is cut, the paper is 12 in)
  *  - the last sheet, with one page, has its right half in the paper colour
  *  - the covers keep their bleed on every side
+ *  - with a spine page: the covers sheet is back | spine | front, longer by
+ *    the spine, no bleed between the panels; covers apart add 98-spine.jpg
  * and prints the time and the peak memory.
  */
 
@@ -23,7 +25,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import sharp from "sharp";
-import { composeJpegZip, jpegCount, jpegName, sheetGeometry, type SheetDpi } from "./jpegs";
+import { composeJpegZip, coverSheetGeometry, jpegCount, jpegName, sheetGeometry, type SheetDpi } from "./jpegs";
 
 const dpi = (Number(process.argv[2]) || 300) as SheetDpi;
 const BLEED_MM = 3;
@@ -159,5 +161,42 @@ assert.ok(near(cs.at(g.fold - 3, cmid), "#475569"), "back cover on the left");
 assert.ok(near(cs.at(g.fold + 3, cmid), "#334155"), "front cover on the right");
 assert.ok(near(cs.at(1, cmid), "#ff0000") && near(cs.at(g.width - 2, cmid), "#ff0000"), "cover sheet keeps its end margins");
 assert.ok(files2.get("readme.txt")!.toString().includes("BACK cover on the left"));
+
+// with the spine (owner, 2026-11-30): cover.pdf page 3 is the spine, and the
+// covers sheet is back | spine | front; covers apart, it is 98-spine.jpg
+const SPINE_MM = 22; // a 16-sheet book (shared/spine.ts)
+const SP = (SPINE_MM * 72) / 25.4;
+const cover3 = path.join(work, "cover3.pdf");
+await new Promise<void>((resolve, reject) => {
+  const pdf = new PDFDocument({ autoFirstPage: false });
+  const out = createWriteStream(cover3);
+  out.on("finish", () => resolve()).on("error", reject);
+  pdf.pipe(out);
+  for (const [w, c] of [[TRIM, "#334155"], [TRIM, "#475569"], [SP, "#be185d"]] as const) {
+    pdf.addPage({ size: [w + 2 * B, SIZE], margin: 0 });
+    pdf.rect(0, 0, w + 2 * B, SIZE).fill("#ff0000");
+    pdf.rect(B, B, w, TRIM).fill(c);
+  }
+  pdf.end();
+});
+const zip3 = path.join(work, "jpegs-spine.zip");
+const res3 = await composeJpegZip(interior, cover3, zip3, { orderNumber: "TK-TEST03", title: "Test", dpi, paper: PAPER, bleedMm: BLEED_MM, coversTogether: true });
+assert.equal(res3.files, jpegCount(5, 3, true), "still one cover print");
+const files3 = unzip(zip3);
+const cg = coverSheetGeometry({ w: SIZE, h: SIZE }, SP + 2 * B, BLEED_MM, dpi);
+const c3 = await pixels(files3.get("00-covers-back-front.jpg")!);
+assert.equal(c3.info.width, cg.width, "longer by the spine");
+assert.equal(c3.info.height, g.height, "still the full 12 in tall");
+assert.ok(Math.abs(cg.spineW - Math.round((SPINE_MM / 25.4) * dpi)) <= 1, "spine width at this dpi");
+assert.ok(near(c3.at(cg.spineX - 3, cmid), "#475569"), "back cover on the left");
+assert.ok(near(c3.at(cg.spineX + Math.round(cg.spineW / 2), cmid), "#be185d"), "spine in the middle");
+assert.ok(near(c3.at(cg.frontX + 3, cmid), "#334155"), "front cover on the right");
+assert.ok(!near(c3.at(cg.spineX, cmid), "#ff0000") && !near(c3.at(cg.frontX - 1, cmid), "#ff0000"), "no bleed between the panels");
+assert.ok(near(c3.at(1, cmid), "#ff0000") && near(c3.at(cg.width - 2, cmid), "#ff0000"), "end margins kept");
+assert.ok(files3.get("readme.txt")!.toString().includes("SPINE"));
+const zip4 = path.join(work, "jpegs-spine-apart.zip");
+const res4 = await composeJpegZip(interior, cover3, zip4, { orderNumber: "TK-TEST04", title: "Test", dpi, paper: PAPER, bleedMm: BLEED_MM });
+assert.equal(res4.files, jpegCount(5, 3));
+assert.deepEqual(Array.from(unzip(zip4).keys()), ["00-cover-front.jpg", "sheet-01-pages-01-02.jpg", "sheet-02-pages-03-04.jpg", "sheet-03-pages-05.jpg", "98-spine.jpg", "99-cover-back.jpg", "readme.txt"]);
 
 console.log("jpegs: all checks passed");

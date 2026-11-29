@@ -24,14 +24,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Info, X } from "lucide-react";
-import { CoverFace, Ph } from "../book";
+import { BackCoverFace, CoverFace, Ph } from "../book";
+import { sheetsFor, spineWidthMm } from "@shared/spine";
 import { bookPhotos, coverHasPhoto, coverPhotoIdFor, generatePages, occasionById, FEEL_CHOICES, isFeelChoice, LINE_MAX, TITLE_MAX, type CopyVoice } from "../data";
 import { CoverPhotoPicker, CoverPhotoRow } from "../CoverPhotoPicker";
-import { pickerFonts } from "../looks";
+import { fontById, pickerFonts } from "../looks";
 import "../flow.css";
-import { bookTheme } from "../palette";
+import { bookTheme, contrastRatio } from "../palette";
+import { patternById } from "@shared/patterns";
+import { LOGO_INDIGO } from "@shared/back-cover";
 import type { BuilderState } from "../state";
-import { TKLogo } from "@/features/landing/primitives";
 import { uploadEngine } from "../upload/engine";
 import { LiveBook } from "../upload/LiveBook";
 import { hasImage, photoSrc } from "../upload/previews";
@@ -46,9 +48,22 @@ const STAGE = { line: "Your photos, finally in one place.", small: "Keep going. 
 /** "{n} letters left" under the step 4 fields (website copy v1). */
 const lettersLeft = (n: number) => (n <= 0 ? "That's the most that fits." : `${n} ${n === 1 ? "letter" : "letters"} left`);
 
-/** Thin at the start, approaching the width the finished book's page count gives it. */
+/**
+ * The spine's thickness as a fraction of the cover's width: thin while photos
+ * arrive, growing to the finished book's (owner, 2026-11-30: "consistent for
+ * large books, 15 16 sheets, and small albums, 5 6 sheets").
+ *
+ * The finished thickness is the printed spine's (shared/spine.ts: boards plus
+ * sheets, 11 mm at 5 sheets, 22 mm at 16) on the 305 mm (12 in) cover, so a
+ * full book's spine is twice a small one's, as it prints. Drawn 1.35x thicker
+ * than life so the title on a 5-sheet spine stays readable on a phone. The
+ * spine title is sized from this same thickness (upload.css .ck-spine span),
+ * so it keeps the same proportion on every book, as the print does.
+ * With no uploads running in this tab (a draft opened again), the photos are
+ * already in, so the book shows at its full thickness.
+ */
 function bookThickness(pages: number, fraction: number): number {
-  const finished = 0.05 + 0.09 * Math.min(1, pages / 100);
+  const finished = (1.35 * spineWidthMm(sheetsFor(pages))) / 305;
   return 0.012 + (finished - 0.012) * fraction;
 }
 
@@ -200,6 +215,10 @@ export function ComposeScreen({
   }).current;
   useArrivals(stageRef, thumbFor, picked);
 
+  // the spine as it prints (server/print/pdf.ts drawSpine): the back's colour,
+  // the book's ink where it reads, else the logo's Indigo or white
+  const spineGround = state.coverStyle === "pattern" ? patternById(state.coverPattern).ground : theme.page;
+  const spineInk = contrastRatio(theme.ink, spineGround) >= 4.5 ? theme.ink : contrastRatio(LOGO_INDIGO, spineGround) >= 4.5 ? LOGO_INDIGO : "#FFFFFF";
   const pageCount = useMemo(() => generatePages(bookPhotos(state), state.density).length, [state.photos, state.removedPhotoIds, state.density]);
   // only photos that are ready: an empty placeholder among them looks broken
   const prints = state.photos.filter(hasImage).slice(0, 4);
@@ -351,11 +370,12 @@ export function ComposeScreen({
         {picked ? (
           <LiveBook
             cover={<CoverFace theme={theme} coverStyle={state.coverStyle} title={previewTitle} occasion={occ} photos={state.photos} />}
-            back={<TKLogo size={14} theme={theme.dark ? "dark" : "light"} />}
+            back={<BackCoverFace theme={theme} coverStyle={state.coverStyle} />}
             spine={previewTitle}
-            page={theme.page}
-            ink={theme.ink}
-            thickness={bookThickness(pageCount, progress.total ? progress.inBook / progress.total : 0)}
+            spineFont={fontById(state.fontId)}
+            page={spineGround}
+            ink={spineInk}
+            thickness={bookThickness(pageCount, progress.total ? progress.inBook / progress.total : state.photos.length ? 1 : 0)}
             label={`Your book, ${previewTitle}. Drag or use the arrow keys to turn it.`}
           />
         ) : (
