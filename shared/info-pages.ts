@@ -13,8 +13,15 @@
  *  - bank transfer is the one way to pay for now
  *  - damage and print faults follow the refund policy (the FAQ draft disagreed)
  * Left out until they are true, as the owner's own notes say: deleting photos
- * 30 days after printing, the privacy answers, and an email address (where
- * mail to hello@ arrives isn't settled; WhatsApp is the contact).
+ * 30 days after printing, and an email address (where mail to hello@ arrives
+ * isn't settled; WhatsApp is the contact).
+ *
+ * Policies (2026-11-29): Privacy, Cancellation, and Refund and Reprint are
+ * now Aamir's designed documents, word for word (shared/policy-docs.ts,
+ * ADR 028). They replace the owner's 10 November wording for those pages.
+ * Shipping keeps its words and the plain layout. The FAQ below still carries
+ * the older rules (6 support hours to cancel, the bank-transfer hold) until
+ * the owner decides; see ADR 028 "Open".
  *
  * Numbers come from the price list and the order rules, so the pages can never
  * disagree with checkout. The FAQ also feeds the FAQPage data in site.ts.
@@ -22,6 +29,7 @@
 
 import { BANK_TRANSFER_WINDOW_DAYS, SUPPORT_HOURS, SUPPORT_WHATSAPP } from "./payments";
 import { DELIVERY_RULE, formatPKR, INCLUDED_PAGES, PRICE_LIST } from "./pricing";
+import { CANCELLATION_DOC, plainText, PRIVACY_DOC, REFUND_DOC, type PolicyDoc } from "./policy-docs";
 
 /** The most sheets a book can have (the layout engine's MAX_SHEETS). */
 const MAX_SHEETS = 16;
@@ -69,6 +77,10 @@ export const FAQ_GROUPS: FaqGroup[] = [
         ],
       },
       { q: "Can I add names, dates and titles?", a: ["Yes. Your book has a title and a line under it on the cover, and you can add captions under the photos on your pages."] },
+      {
+        q: "Are my photos private?",
+        a: ["Yes. Only you, and the small team that prints your book, can see them. We never sell your photos and never share them. They are kept in private, encrypted storage, and sent over an encrypted connection. Our Privacy Policy explains it all in plain words."],
+      },
       { q: "Can I save my book and finish it later?", a: ["Yes. Your book is saved in your account, so you can come back any time."] },
       { q: "Will my printed book look like the preview?", a: ["Yes. What you see is what you get. The book you approve is the book we print. Colours on paper can look a little softer than on a bright phone screen, which is normal for any printed photo."] },
     ],
@@ -133,8 +145,14 @@ export interface PolicyPage {
   /** one line for search results and the page's description */
   summary: string;
   updated: string;
+  /** the plain layout's content (Shipping); empty when `doc` is set */
   blocks: PolicyBlock[];
+  /** Aamir's designed policy (shared/policy-docs.ts): indigo band, cards, contact box */
+  doc?: PolicyDoc;
 }
+
+/** A designed policy as a PolicyPage: its title, date and lead come from the document itself. */
+const fromDoc = (slug: string, doc: PolicyDoc): PolicyPage => ({ slug, title: doc.title, summary: plainText(doc.lead), updated: doc.updated, blocks: [], doc });
 
 export const POLICIES: PolicyPage[] = [
   {
@@ -188,98 +206,9 @@ export const POLICIES: PolicyPage[] = [
       { p: `Our team is on ${SUPPORT}.` },
     ],
   },
-  {
-    slug: "refund-and-reprint",
-    title: "Refund and Reprint Policy",
-    summary: "If your book has a print fault, or is lost or damaged on the way, we reprint it. Money refunds are given when an order is cancelled before printing.",
-    updated: "26 November 2026",
-    blocks: [
-      { p: "If your book has a print fault, or is lost or damaged on the way, we reprint it. Money refunds are only given when an order is cancelled before printing." },
-      { h: "Why we reprint instead of refund" },
-      { p: "Your photobook holds your memories, so what matters most is getting the right book in your hands. And because every book is personal, we cannot resell it or take it back into stock." },
-      { h: "What you get in each case" },
-      {
-        table: {
-          head: ["What happened", "What you get"],
-          rows: [
-            ["Print fault (colour printing error, binding problem, missing or cut pages)", "Free reprint"],
-            ["Damaged by the courier, with an unboxing video", "Free reprint"],
-            ["Damaged by the courier, without an unboxing video", "Reprint at 40% off the book price"],
-            ["Parcel lost by the courier", "Free reprint"],
-            ["A mistake in what you chose or approved", "No free reprint or refund. You can order a corrected copy at 10% off"],
-            ["You cancelled within 6 support hours of paying", "Full refund"],
-            ["We cancelled your order", "Full refund"],
-          ],
-        },
-      },
-      { h: "What you choose is what we print" },
-      { p: "Before you order, you see a full preview of your book and approve it. We print exactly what you approve. This is true even when our tools arranged the book for you, because you are the one who checked and approved it." },
-      { p: "These are not print faults, and are not covered:" },
-      {
-        list: [
-          "Spelling or text mistakes you typed",
-          "Photos you used after our low-quality warning was shown",
-          "Small colour differences between your phone screen and paper. Screens glow, paper does not, so prints always look slightly different",
-          "Wrong photos, layout or design that you chose",
-        ],
-      },
-      { p: "If you would like a corrected copy, you can place a new order at 10% off." },
-      { h: "How to report a problem" },
-      { p: "Please contact us on WhatsApp within 48 hours of delivery. Send us:" },
-      { list: ["Your order number", "Clear photos of the problem", "A photo of the parcel or box", "An unboxing video, if the book was damaged in delivery"] },
-      { p: "We check every report and reply as soon as we can during support hours." },
-      { h: "Sending the book back" },
-      { p: "For a reprint, please send the faulty or damaged book back to us using any courier. We pay you back the courier charge." },
-      { h: "Reprint delivery" },
-      { p: "Free reprints are delivered free. For a reprint at 40% off, or a corrected copy at 10% off, the normal delivery charge applies." },
-      { h: "How refunds are paid" },
-      { p: "Refunds are sent by bank transfer only, within 3 to 7 working days. We will ask you for your bank account details." },
-      { h: "Contact us" },
-      { p: `${SUPPORT}.` },
-    ],
-  },
-  {
-    slug: "cancellation",
-    title: "Cancellation Policy",
-    summary: "You can cancel or change your order within 6 support hours of paying and get your full payment back. After that, your book goes to print.",
-    updated: "26 November 2026",
-    blocks: [
-      { p: "You can cancel or change your order within 6 support hours of paying, and get your full payment back. After that, your book goes to print and the order cannot be cancelled." },
-      { h: "Why there is a time limit" },
-      { p: "Every Truekeeps book is made only for you, with your own photos. Once it is printed, nobody else can use it. That is why we start printing quickly and keep the cancel window short." },
-      { h: "Your 6-hour window" },
-      { p: `The 6 hours only count during our support hours: ${SUPPORT_HOURS.replace("Mon to Fri", "Monday to Friday")}. This way, you always get a fair chance to reach us.` },
-      {
-        table: {
-          head: ["You paid on", "You can cancel or change until"],
-          rows: [
-            ["Tuesday, 11am", "Tuesday, 5pm"],
-            ["Tuesday, 3pm", "Wednesday, 1pm"],
-            ["Friday, 9pm", "Monday, 4pm"],
-          ],
-        },
-      },
-      { h: "How to cancel or change your order" },
-      { p: "Call us, by phone or WhatsApp call, and speak with our support team within your window. A cancellation is only confirmed once you have spoken to a real person on our team." },
-      { p: "Text messages, voice notes and emails are not accepted as a cancellation, because we need to confirm it with you directly." },
-      { p: `Phone and WhatsApp: ${SUPPORT_WHATSAPP.display}.` },
-      { h: "Your refund" },
-      { p: "If you cancel in time, you get your full payment back. Refunds are sent by bank transfer within 3 to 7 working days. We will ask you for your bank account details." },
-      { h: "After your window ends" },
-      { p: "Once your window has ended, your book is in production. You cannot cancel or change it after this point, and no refund is given." },
-      { h: "When Truekeeps may cancel your order" },
-      { p: "We may cancel an order in these cases:" },
-      {
-        list: [
-          `Payment not confirmed. If you pay by bank transfer, please send a clear payment screenshot. If we cannot match your payment within ${BANK_TRANSFER_WINDOW_DAYS} days, the order is cancelled.`,
-          "Photos too low in quality. If your photos would print badly, we will contact you first. If they cannot be replaced, we may cancel the order.",
-          "Content we cannot print. We do not print illegal or offensive content.",
-          "A problem on our side. If we are unable to print your book for any reason.",
-        ],
-      },
-      { p: "If we cancel your order, you always get a full refund." },
-    ],
-  },
+  fromDoc("refund-and-reprint", REFUND_DOC),
+  fromDoc("cancellation", CANCELLATION_DOC),
+  fromDoc("privacy", PRIVACY_DOC),
 ];
 
 export const policyBySlug = (slug: string) => POLICIES.find((p) => p.slug === slug);

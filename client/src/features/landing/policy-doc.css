@@ -1,0 +1,124 @@
+/*
+ * Aamir's policy pages (handoff "truekeeps-policy-pages", css/policy.css),
+ * ported for PolicyDocView (policy-doc.tsx).
+ *
+ * Same values as the reference. Two changes:
+ *  - The design tokens live on `.tk-policy`, not `:root`. index.css already
+ *    defines `--tk-*` names, and these must not replace them site-wide.
+ *  - Every rule starts `.tk-policy …`, so no rule here is weaker than
+ *    landing.css's `.lp h1` / `.lp p`. Production loads stylesheets in a
+ *    different order from dev (CSS load-order pitfall).
+ * Headings use Mukta 500 (`--font-display`, already loaded in index.html);
+ * the body uses Figtree.
+ */
+
+.tk-policy {
+  --pd-indigo: #2A1E5C;
+  --pd-rose: #EE4266;
+  --pd-rose-600: #CA3A58;
+  --pd-rose-700: #A5324A;
+  --pd-lavender: #F7F5FF;
+  --pd-ink: #0A0F0D;
+  --pd-muted: #5A5370;
+  --pd-on-indigo: #E4E0F3;
+  --pd-line: #E4E0F3;
+  --pd-line-soft: #ECE9F6;
+  --pd-head-bg: #F2EFFA;
+  --pd-shadow: 0 20px 50px rgba(42, 30, 92, 0.08);
+  --pd-head: var(--font-display, "Mukta"), system-ui, sans-serif;
+  font-family: var(--font-body, "Figtree"), system-ui, sans-serif;
+  color: var(--pd-ink);
+  background: var(--pd-lavender);
+}
+.tk-policy *, .tk-policy *::before, .tk-policy *::after { box-sizing: border-box; }
+
+/* containers */
+.tk-policy .tk-wrap-wide { max-width: 1128px; margin: 0 auto; padding: 0 24px; }
+.tk-policy .tk-wrap { max-width: 928px; margin: 0 auto; padding: 0 24px; }
+
+/* ── indigo top band ─────────────────────────── */
+.tk-policy .tk-hero { background: var(--pd-indigo); color: #fff; padding: 80px 0 72px; --focus: #fff; }
+.tk-policy .tk-hero .tk-wrap-wide { display: flex; flex-direction: column; gap: 28px; }
+.tk-policy .tk-eyebrow { margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; }
+.tk-policy .tk-hero h1 { margin: 0; font-family: var(--pd-head); font-weight: 500; font-size: clamp(38px, 5vw, 60px); line-height: 1.1; letter-spacing: 0; color: #fff; text-wrap: balance; }
+.tk-policy .tk-lead { margin: 0; max-width: 720px; font-size: 19px; line-height: 1.6; color: var(--pd-on-indigo); }
+
+/* the Rose brush stroke behind one headline phrase, once per page */
+.tk-policy .tk-brush { position: relative; display: inline-block; z-index: 0; padding: 0 4px; }
+.tk-policy .tk-brush svg { position: absolute; left: -10px; top: 14%; width: calc(100% + 20px); height: 78%; z-index: -1; }
+
+/* key points */
+.tk-policy .tk-points { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 36px 48px; }
+.tk-policy .tk-points--3 { grid-template-columns: repeat(3, 1fr); }
+.tk-policy .tk-points--2 { grid-template-columns: repeat(2, 1fr); }
+.tk-policy .tk-point { display: flex; gap: 14px; align-items: flex-start; }
+.tk-policy .tk-icon { flex: 0 0 auto; width: 28px; height: 28px; color: var(--pd-rose); }
+.tk-policy .tk-point h3 { margin: 0 0 4px; font-family: var(--pd-head); font-weight: 500; font-size: 21px; line-height: 1.3; color: #fff; }
+.tk-policy .tk-point p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--pd-on-indigo); }
+
+/* ── policy body ─────────────────────────────── */
+.tk-policy .tk-body { background: var(--pd-lavender); padding: 64px 0 96px; }
+.tk-policy .tk-body .tk-wrap { display: flex; flex-direction: column; gap: 20px; }
+.tk-policy .tk-body p { margin: 0; font-size: 18px; line-height: 1.6; color: var(--pd-ink); }
+.tk-policy .tk-body strong { color: var(--pd-indigo); }
+.tk-policy .tk-body a { color: var(--pd-rose-600); text-underline-offset: 3px; }
+.tk-policy .tk-body a:hover { color: var(--pd-indigo); }
+.tk-policy .tk-body .tk-updated { font-size: 14px; line-height: 20px; color: var(--pd-muted); }
+.tk-policy .tk-body h2 { margin: 32px 0 0; font-family: var(--pd-head); font-weight: 500; font-size: 34px; line-height: 1.2; letter-spacing: 0; color: var(--pd-indigo); }
+.tk-policy .tk-body .tk-updated + h2 { margin-top: 0; }
+
+/* flower bullet list */
+.tk-policy .tk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.tk-policy .tk-list li { position: relative; padding-left: 32px; font-size: 18px; line-height: 1.6; }
+.tk-policy .tk-list li::before {
+  content: ""; position: absolute; left: 0; top: 6px; width: 18px; height: 18px;
+  background: url("./assets/flower-bullet.svg") no-repeat center / contain;
+}
+
+/* tables: a white card on desktop */
+.tk-policy .tk-table { background: #fff; border: 2px solid var(--pd-line); border-radius: 20px; box-shadow: var(--pd-shadow); overflow: hidden; }
+.tk-policy .tk-table table { width: 100%; border-collapse: collapse; }
+.tk-policy .tk-table th { text-align: left; padding: 14px 18px; font-size: 15px; font-weight: 700; color: var(--pd-indigo); background: var(--pd-head-bg); }
+.tk-policy .tk-table td { padding: 14px 18px; font-size: 16px; line-height: 1.5; border-top: 1px solid var(--pd-line-soft); vertical-align: top; }
+.tk-policy .tk-table td:first-child { font-weight: 700; color: var(--pd-indigo); }
+
+/* contact box */
+.tk-policy .tk-contact { margin-top: 32px; background: var(--pd-indigo); border-radius: 20px; padding: 36px 40px; display: flex; flex-direction: column; gap: 10px; --focus: #fff; }
+.tk-policy .tk-body .tk-contact h2 { margin: 0; color: #fff; }
+.tk-policy .tk-body .tk-contact p { color: var(--pd-on-indigo); }
+.tk-policy .tk-body .tk-contact .tk-strong { color: #fff; font-weight: 700; }
+
+/* ── tablet ──────────────────────────────────── */
+@media (max-width: 900px) {
+  .tk-policy .tk-points--3 { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── phone (designed at 390px) ───────────────── */
+@media (max-width: 640px) {
+  .tk-policy .tk-wrap-wide, .tk-policy .tk-wrap { padding: 0 20px; }
+  .tk-policy .tk-hero { padding: 32px 0 36px; }
+  .tk-policy .tk-hero .tk-wrap-wide { gap: 20px; }
+  .tk-policy .tk-lead { font-size: 16px; }
+  .tk-policy .tk-points--3, .tk-policy .tk-points--2 { grid-template-columns: 1fr; gap: 22px; }
+  .tk-policy .tk-point h3 { font-size: 19px; }
+  .tk-policy .tk-point p { font-size: 15px; }
+
+  .tk-policy .tk-body { padding: 28px 0 40px; }
+  .tk-policy .tk-body .tk-wrap { gap: 16px; }
+  .tk-policy .tk-body p, .tk-policy .tk-list li { font-size: 15px; }
+  .tk-policy .tk-body h2 { font-size: 26px; margin-top: 20px; }
+  .tk-policy .tk-list li { padding-left: 28px; }
+  .tk-policy .tk-list li::before { width: 16px; height: 16px; top: 4px; }
+
+  /* tables become stacked cards: same HTML, labels come from data-label */
+  .tk-policy .tk-table { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  .tk-policy .tk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tk-policy .tk-table table, .tk-policy .tk-table tbody, .tk-policy .tk-table tr, .tk-policy .tk-table td { display: block; width: 100%; }
+  .tk-policy .tk-table tbody { display: flex; flex-direction: column; gap: 12px; }
+  .tk-policy .tk-table tr { background: #fff; border: 2px solid var(--pd-line); border-radius: 16px; box-shadow: var(--pd-shadow); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .tk-policy .tk-table td { padding: 0; border: 0; font-size: 15px; }
+  .tk-policy .tk-table td:first-child { font-size: 16px; }
+  .tk-policy .tk-table td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--pd-rose-700); font-weight: 700; }
+
+  .tk-policy .tk-contact { margin-top: 20px; border-radius: 16px; padding: 24px 20px; }
+}

@@ -23,6 +23,7 @@ import { BOOK_IMAGES } from "./book-images";
 import { BUILDER_PATH, FinalCTA, Footer, Nav, StickyCTA } from "./sections";
 import { storyFor } from "@shared/occasion-stories";
 import { OccasionStoryPage } from "./occasion-story";
+import { PolicyDocView } from "./policy-doc";
 
 /** In-app links keep the old scroll position; a new page should start at the top. */
 function useScrollTopOnMount(key: string) {
@@ -347,9 +348,18 @@ function PolicyLinks({ except }: { except?: string }) {
   );
 }
 
-/** /policies/<slug> — a plain reading page; App.tsx has already found the policy. */
+/** /policies/<slug> — the designed page when the policy has a `doc`, else a plain reading page; App.tsx has already found the policy. */
 export function PolicyPageView({ policy }: { policy: PolicyPage }) {
   useScrollTopOnMount(policy.slug);
+  // Privacy, Cancellation, Refund and Reprint: Aamir's designed pages (ADR 028)
+  if (policy.doc)
+    return (
+      <div className="lp">
+        <Nav />
+        <PolicyDocView slug={policy.slug} doc={policy.doc} />
+        <Footer />
+      </div>
+    );
   return (
     <div className="lp lp-page">
       <Nav />

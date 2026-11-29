@@ -1,5 +1,5 @@
 /**
- * Landing sections — Nav, Hero, TrustStrip, HowItWorks, Showcase,
+ * Landing sections — Nav, Hero, HowItWorks, Showcase,
  * Occasions, FinalCTA, Footer, plus the phone-only StickyCTA.
  *
  * Ported from the updated design-system prototypes
@@ -26,7 +26,7 @@
 
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, Baby, Cake, Check, Eye, Heart, Instagram, MessageCircle, Plane, ShieldCheck, Truck } from "lucide-react";
+import { ArrowRight, Baby, Cake, Check, Heart, Instagram, Plane } from "lucide-react";
 import { TKLogo } from "./primitives";
 import { BOOK_IMAGES } from "./book-images";
 import heroSm from "./assets/hero-1280.webp";
@@ -152,38 +152,6 @@ export function Hero() {
         </div>
       </div>
     </header>
-  );
-}
-
-/* ── Trust strip ────────────────────────────────────────────── */
-
-export function TrustStrip() {
-  // website copy v1: delivery is charged by city (prices page), so no "Free shipping"
-  const items: Array<{ icon: typeof Eye; text: ReactNode; href?: string }> = [
-    { icon: Eye, text: <span><b>Preview every page</b>, live</span> },
-    { icon: Truck, text: <span><b>Delivered</b> anywhere in Pakistan</span> },
-    { icon: ShieldCheck, text: <span><b>Prepaid</b>, secure checkout</span> },
-    { icon: MessageCircle, text: <span>Questions? <b>WhatsApp us</b></span>, href: `https://wa.me/${SUPPORT_WHATSAPP.digits}` },
-  ];
-  return (
-    <div className="lp-trust">
-      <div className="lp-wrap">
-        {items.map((it, k) => (
-          <div key={k} style={{ display: "contents" }}>
-            {it.href ? (
-              <a className="lp-trust-item" href={it.href} target="_blank" rel="noreferrer">
-                <it.icon size={18} strokeWidth={1.8} /> {it.text}
-              </a>
-            ) : (
-              <div className="lp-trust-item">
-                <it.icon size={18} strokeWidth={1.8} /> {it.text}
-              </div>
-            )}
-            {k < items.length - 1 ? <div className="lp-trust-rule"></div> : null}
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -661,7 +629,7 @@ export function Footer() {
       ],
     },
   ];
-  const policyName: Record<string, string> = { shipping: "Shipping", cancellation: "Cancellations", "refund-and-reprint": "Refunds & reprints" };
+  const policyName: Record<string, string> = { shipping: "Shipping", cancellation: "Cancellations", "refund-and-reprint": "Refunds & reprints", privacy: "Privacy" };
   return (
     <footer className="lp-footer">
       <div className="lp-wrap">
@@ -693,7 +661,7 @@ export function Footer() {
             © {new Date().getFullYear()} {SITE.name}. Made in Pakistan.
           </span>
           <nav className="lp-footer-legal" aria-label="Policies">
-            {["shipping", "cancellation", "refund-and-reprint"].map((slug) => (
+            {["shipping", "cancellation", "refund-and-reprint", "privacy"].map((slug) => (
               <Link href={`/policies/${slug}`} key={slug}>
                 {policyName[slug]}
               </Link>

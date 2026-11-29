@@ -2,8 +2,8 @@
  * LandingPage — the TrueKeeps marketing page.
  *
  * Composition ported verbatim from the updated prototype shell
- * (`~/Downloads/landing.jsx`): Nav → Hero → TrustStrip → HowItWorks →
- * BookDivider → KnowAlbum → BookDivider → Occasions → PlainFacts → FinalCTA → Footer (plus the phone-only StickyCTA), with
+ * (`~/Downloads/landing.jsx`): Nav → Hero → HowItWorks →
+ * BookDivider → KnowAlbum → TrustBar → BookDivider → Occasions → PlainFacts → FinalCTA → Footer (plus the phone-only StickyCTA), with
  * reveal-on-scroll handled by useScrollReveal (see that hook for the
  * motion-gating rationale).
  *
@@ -13,7 +13,8 @@
 
 import "./landing.css";
 import { useScrollReveal } from "./use-scroll-reveal";
-import { BookDivider, FinalCTA, Footer, Hero, HowItWorks, KnowAlbum, Nav, Occasions, PlainFacts, StickyCTA, TrustStrip } from "./sections";
+import { BookDivider, FinalCTA, Footer, Hero, HowItWorks, KnowAlbum, Nav, Occasions, PlainFacts, StickyCTA } from "./sections";
+import { TrustBar } from "./trust-bar";
 
 export default function LandingPage() {
   useScrollReveal();
@@ -21,11 +22,12 @@ export default function LandingPage() {
     <div className="lp">
       <Nav />
       <Hero />
-      <TrustStrip />
       <HowItWorks />
       {/* light sections alternate lavender / grey; each opens with a hairline in its own colour (owner, 2026-11-27/28) */}
       <BookDivider tone="warm" />
       <KnowAlbum />
+      {/* the indigo proof banner; it replaced the grey strip under the hero (owner, 2026-11-29) */}
+      <TrustBar />
       <BookDivider />
       <Occasions />
       <PlainFacts />

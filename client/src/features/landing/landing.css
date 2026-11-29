@@ -102,19 +102,19 @@
 .lp-hero p.sub { color: var(--on-dark-soft); margin: 20px 0 0; max-width: 440px; }
 .lp-hero-actions { display: flex; align-items: center; gap: 12px; margin-top: 32px; flex-wrap: wrap; }
 
-/* ── trust band ─────────────────────────────── */
-/* The dark charcoal band the owner preferred (2026-11-11), in the kit's Ink 400,
-   which is within a shade of the old Gunmetal. Rose 300 icons replace the old
-   gold (4.7:1 on Ink 400); body text is white at 86% (8.3:1). */
-.lp-trust { background: var(--tk-ink-400); color: rgba(255, 255, 255, 0.86); --focus: #fff; }
-.lp-trust .lp-wrap { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 0; flex-wrap: wrap; }
-.lp-trust-item { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 22px; }
-.lp-trust-item b { color: #fff; font-weight: 600; }
-.lp-trust-item svg { color: var(--tk-rose-300); flex: none; }
-/* the WhatsApp item is a link (website copy v1); it looks like its neighbours */
-a.lp-trust-item { color: inherit; text-decoration: none; }
-a.lp-trust-item:hover b { text-decoration: underline; text-underline-offset: 4px; }
-.lp-trust-rule { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.18); }
+/* ── trust bar ──────────────────────────────── */
+/* The indigo proof banner between Know your album and Occasions (owner,
+   2026-11-29, canvas "Truekeeps: Trust bar" boards C1/C2; trust-bar.tsx).
+   Paper on Indigo is 14:1. Figtree 600, the designer's filled icons. */
+.lp-tb { background: var(--tk-indigo-500); color: var(--tk-paper); --focus: var(--tk-paper); }
+.lp-tb-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: 24px; padding: 64px 0; }
+.lp-tb-item { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; color: inherit; text-decoration: none; }
+.lp-tb-icon { width: 56px; height: 56px; display: block; flex: none; }
+.lp-tb-label { font-weight: 600; font-size: 18px; line-height: 26px; }
+/* the two links show they are links, quietly, as drawn */
+.lp-tb-link .lp-tb-label { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: rgba(251, 246, 240, 0.45); }
+.lp-tb-link:hover .lp-tb-label { text-decoration-color: currentColor; }
+.lp-tb-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: 8px; }
 
 /* ── how it works ───────────────────────────── */
 .lp-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 48px; }
@@ -312,9 +312,12 @@ html.motion-ok .lp-divider:not(.in) { transform: scaleX(0); }
   .lp-nav-cta .lp-btn { display: none; }
   .lp-desk-only { display: none; }
 
-  .lp-trust .lp-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; padding: 18px 0; }
-  .lp-trust-item { align-items: flex-start; font-size: 13px; line-height: 18px; gap: 8px; }
-  .lp-trust-rule { display: none; }
+  /* trust bar: a 2 x 2 grid (board C2) */
+  .lp-tb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; padding: 40px 0; }
+  .lp-tb-item { gap: 12px; }
+  .lp-tb-icon { width: 44px; height: 44px; }
+  .lp-tb-label { font-size: 15px; line-height: 22px; }
+  .lp-tb-link .lp-tb-label { text-underline-offset: 4px; }
 
   .lp-rail { display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: 12px; margin: 32px -16px 0; padding: 4px 16px 14px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
   .lp-rail::-webkit-scrollbar { display: none; }
@@ -387,7 +390,10 @@ html.motion-ok .lp-divider:not(.in) { transform: scaleX(0); }
 .lp-doc h2 { font-family: var(--font-body); font-size: 20px; line-height: 28px; font-weight: 700; color: var(--heading); margin: 32px 0 8px; }
 .lp-doc p, .lp-doc li { font-size: 17px; line-height: 28px; color: var(--color-fg); }
 .lp-doc p { margin: 0 0 12px; }
-.lp-doc ul { margin: 0 0 12px; padding-left: 22px; }
+.lp-doc ul { margin: 0 0 12px; padding-left: 22px; list-style: disc; }
+/* policy lists hold whole sentences: a bullet and a little air between them */
+.lp-doc li { margin-bottom: 6px; }
+.lp-doc li::marker { color: var(--heading); }
 .lp-doc-table { overflow-x: auto; margin: 4px 0 16px; border: 1px solid var(--color-border); border-radius: 12px; }
 .lp-doc-table table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 22px; }
 .lp-doc-table th { text-align: left; padding: 10px 14px; background: var(--selected-bg); color: var(--heading); font-size: 13px; letter-spacing: 0.02em; }
