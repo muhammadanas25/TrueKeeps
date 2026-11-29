@@ -763,9 +763,9 @@ export function CoverFace({
     return (
       <div className={"bb-cover bb-cover-classic" + lc} style={base}>
         <Ph photo={photo} theme={theme} showLabel={false} placement={coverPlacement} slotAspect={1} />
+        {/* no dash under the title on a front cover (owner, 2026-11-30) */}
         <div className="bb-cover-words">
           {titleEl}
-          <div className="rule" style={{ background: theme.accent }}></div>
           {sub}
         </div>
       </div>
@@ -815,7 +815,6 @@ export function CoverFace({
         </svg>
         <div className="bb-cover-plate" style={{ left: P.x * 100 + "%", top: P.y * 100 + "%", width: P.w * 100 + "%", height: P.h * 100 + "%", background: pat.plate }}>
           {titleEl}
-          <div className="rule" style={{ background: pat.ink }}></div>
           {sub}
         </div>
       </div>
@@ -827,7 +826,6 @@ export function CoverFace({
         <div>
           {titleEl}
           {sub}
-          <div className="rule" style={{ background: theme.accent }}></div>
         </div>
       </div>
     );

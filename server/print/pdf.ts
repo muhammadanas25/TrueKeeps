@@ -349,7 +349,8 @@ async function coverPhoto(manifest: PrintManifest, wIn: number, hIn: number, doc
 }
 
 /**
- * The title, a short rule and the line under it, centred on `cx` and
+ * The title, a short rule (no cover uses it since the owner dropped the
+ * dash on 2026-11-30) and the line under it, centred on `cx` and
  * vertically centred on `cy`, never wider than 6 in (half the cover) and never
  * more than two lines: the title steps down in size until it fits, as the
  * preview does (builder.css .bb-cover-title). Sizes follow the golden-ratio
@@ -431,19 +432,19 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
     const y = B + m + (photoPart - side) / 2;
     if (img) pdf.image(img, x, y, { width: side, height: side });
     else pdf.rect(x, y, side, side).fill(theme.soft);
-    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + m + photoPart + (live * 0.382) / 2, true);
+    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + m + photoPart + (live * 0.382) / 2, false);
   } else if (style === "moment") {
     const border = W * 0.041667;
     const img = await coverPhoto(manifest, (W - 2 * border) / inch, (H - 2 * border) / inch, doc);
     if (img) pdf.image(img, B + border, B + border, { width: W - 2 * border, height: H - 2 * border });
   } else if (style === "minimal") {
-    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + H * 0.382, true);
+    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + H * 0.382, false);
   } else if (style === "pattern") {
     drawPattern(pdf, patternById(doc.coverPattern), W, H, B);
     const pat = patternById(doc.coverPattern);
     const P = PATTERN_PLATE;
     pdf.rect(B + P.x * W, B + P.y * H, P.w * W, P.h * H).fill(pat.plate);
-    coverWords(pdf, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H, true);
+    coverWords(pdf, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H, false);
   } else {
     // older styles (Full photo, Framed, Split, Truekeeps Design): as before
     if (manifest.cover) {
