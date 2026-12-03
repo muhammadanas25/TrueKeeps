@@ -49,30 +49,51 @@ export function formatOrderNumber(label: string, serial: number): string {
 /** Matches both the dated numbers and the older random ones (TK-7F3K9Q). */
 export const ORDER_NUMBER_RE = /TK-(?:\d{6}-\d{3,}|[A-Z0-9]{4,})/;
 
-/**
- * The name a print file downloads as (owner, 2026-11-30: "customer_name_orderid.zip"):
- *
- *   Ayesha_Khan_TK-301126-100.zip            the sheet JPEGs, version 1
- *   Ayesha_Khan_TK-301126-100_v2.zip         a rebuild
- *   Ayesha_Khan_TK-301126-100_interior.pdf   the PDFs say which one they are
- *
- * The name is cut down to plain letters and digits (accents dropped, other
- * scripts removed) because the printer's computer and the R2 download header
- * both want a plain ASCII file name; with nothing left it says "customer".
- */
-export function printFileName(o: { customer: string | null | undefined; orderNumber: string; kind: string; version: number; ext: string }): string {
-  const name =
-    (o.customer ?? "")
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+/** "03 DEC 2026": the day an order was placed, in Pakistan time, as the printer's file names write it. */
+export function printDate(placedAt: Date | string): string {
+  const pk = new Date(new Date(placedAt).getTime() + PKT_OFFSET_MS);
+  return `${String(pk.getUTCDate()).padStart(2, "0")} ${MONTHS[pk.getUTCMonth()]} ${pk.getUTCFullYear()}`;
+}
+
+/** The customer's name as file names carry it: plain letters, digits, spaces, ' . and -, at most 40 characters. */
+function fileSafeName(customer: string | null | undefined): string {
+  return (
+    (customer ?? "")
       .normalize("NFKD")
-      .replace(/[^A-Za-z0-9 ]+/g, "")
+      .replace(/[^A-Za-z0-9 '.-]+/g, "")
+      .replace(/\s+/g, " ")
       .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .join("_")
       .slice(0, 40)
-      .replace(/_+$/, "") || "customer";
-  const parts = [name, o.orderNumber.replace(/[^A-Za-z0-9-]/g, "")];
-  if (o.kind !== "jpegs") parts.push(o.kind);
-  if (o.version > 1) parts.push(`v${o.version}`);
-  return `${parts.join("_")}${o.ext}`;
+      .trim() || "Customer"
+  );
+}
+
+/**
+ * The print ZIP's name without ".zip", which the printer message also quotes
+ * as its "File Name" (owner's print file spec, 2026-12-02, docs/adr/032):
+ *
+ *   Ayesha Khan - 30 NOV 2026 - TK-301126-100
+ *
+ * The customer's name, the day the order was placed (Pakistan time, month in
+ * capitals) and the full order number, with one space either side of each
+ * dash. The name is cut down to plain letters and digits (accents dropped,
+ * other scripts removed, never # or &), because the printer's computer wants
+ * a plain file name; with nothing left it says "Customer".
+ */
+export function printFileBase(o: { customer: string | null | undefined; orderNumber: string; placedAt: Date | string }): string {
+  return `${fileSafeName(o.customer)} - ${printDate(o.placedAt)} - ${o.orderNumber.replace(/[^A-Za-z0-9-]/g, "")}`;
+}
+
+/**
+ * The name a print file downloads as. The ZIP for the printer is exactly
+ * printFileBase + ".zip", whatever its version (the printer only ever gets
+ * the latest). The PDFs, kept for the team, say which one they are and which
+ * rebuild: "Ayesha Khan - 30 NOV 2026 - TK-301126-100 - interior v2.pdf".
+ */
+export function printFileName(o: { customer: string | null | undefined; orderNumber: string; placedAt: Date | string; kind: string; version: number; ext: string }): string {
+  const base = printFileBase(o);
+  if (o.kind === "jpegs") return `${base}${o.ext}`;
+  return `${base} - ${o.kind}${o.version > 1 ? ` v${o.version}` : ""}${o.ext}`;
 }

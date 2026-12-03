@@ -148,10 +148,7 @@ async function buildJob(data: unknown): Promise<void> {
     // one JPEG per sheet (two pages side by side) at the owner's resolution (docs/adr/026)
     const printSettings = await getPrintSettings();
     const jpegs = await composeJpegZip(interiorPath, coverPath, zipPath, {
-      orderNumber: order.orderNumber,
-      title: doc.title || "Untitled book",
       dpi: printSettings.sheetDpi,
-      coversTogether: printSettings.coversTogether,
       paper: bookTheme(doc.themeId, doc.pageColor).page,
       bleedMm: PRINT_SPEC.bleedMm,
     });
@@ -161,13 +158,13 @@ async function buildJob(data: unknown): Promise<void> {
     for (const [kind, local, pages, file, type] of [
       ["interior", interiorPath, interior.pages, "interior.pdf", "application/pdf"],
       ["cover", coverPath, cover.pages, "cover.pdf", "application/pdf"],
-      // "pages" of the ZIP is how many JPEGs it holds (cover front and back + one per sheet)
+      // "pages" of the ZIP is how many JPEGs it holds (one per inner sheet + the Top and Back)
       ["jpegs", zipPath, jpegs.files, "jpegs.zip", "application/zip"],
     ] as const) {
       const local_ = await digest(createReadStream(local));
       if (type === "application/pdf" && local_.pages !== pages) throw new Error(`${file} has ${local_.pages} pages, expected ${pages}`);
-      if (kind === "jpegs" && pages !== jpegCount(interior.pages, cover.pages, jpegs.coversTogether)) {
-        throw new Error(`jpegs.zip holds ${pages} pictures, expected ${jpegCount(interior.pages, cover.pages, jpegs.coversTogether)}`);
+      if (kind === "jpegs" && pages !== jpegCount(interior.pages)) {
+        throw new Error(`jpegs.zip holds ${pages} pictures, expected ${jpegCount(interior.pages)}`);
       }
       const key = versionKey(order.projectId, order.id, job.version, file);
       await storeAndVerify(mediaStore, key, local, local_, type);
@@ -176,7 +173,7 @@ async function buildJob(data: unknown): Promise<void> {
         await storeAndVerify(backupStore, key, local, local_, type);
         backupKey = key;
       }
-      files.push({ kind, key, bytes: (await stat(local)).size, sha256: local_.sha256, pages, backupKey, ...(kind === "jpegs" ? { dpi: jpegs.dpi, sheets: jpegs.sheets, coversTogether: jpegs.coversTogether } : {}) });
+      files.push({ kind, key, bytes: (await stat(local)).size, sha256: local_.sha256, pages, backupKey, ...(kind === "jpegs" ? { dpi: jpegs.dpi, sheets: jpegs.sheets, coversTogether: true } : {}) });
     }
 
     const problems = [

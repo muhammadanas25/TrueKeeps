@@ -23,7 +23,7 @@ import { indexPhotos, pageHasLowQuality, slotMaxZoom } from "../print";
 import { hasImage } from "../upload/previews";
 import { bookPhotos, pickableCoverStyles, pickableThemes, DENSITIES, LAYOUTS, LAYOUT_SLOTS, generatePages, isMirrorable, occasionById, pageCapacity, pagePhotoIds, placement, reshapePage, type BookPage, type CopyVoice, type Placement } from "../data";
 import { PAGE_COLOURS, THEME_COLOUR, bookTheme, pageColourById } from "../palette";
-import { themeById } from "../data";
+import { TITLE_MAX, themeById } from "../data";
 import type { BuilderState } from "../state";
 
 type Sel = "cover" | number;
@@ -506,7 +506,7 @@ export function CustomizeScreen({
               <div className="bb-panel-label" style={{ marginTop: 8 }}>
                 Book title
               </div>
-              <input className="bb-caption-input" value={state.title} maxLength={48} onChange={(e) => set({ title: e.target.value })} />
+              <input className="bb-caption-input" value={state.title} maxLength={TITLE_MAX} onChange={(e) => set({ title: e.target.value })} />
             </div>
           ) : isTitlePage ? (
             <div className="bb-panel-sec">

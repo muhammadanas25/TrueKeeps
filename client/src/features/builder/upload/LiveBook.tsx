@@ -39,7 +39,6 @@ export function LiveBook({
   cover,
   back,
   spine,
-  spineFont,
   page,
   ink,
   thickness,
@@ -47,9 +46,8 @@ export function LiveBook({
 }: {
   cover: ReactNode;
   back: ReactNode;
-  spine: string;
-  /** the book's title typeface (looks.ts fontById), so the spine matches the cover */
-  spineFont?: { display: string; weight: number };
+  /** the words on the spine, at their printed sizes and places (CoverWords.tsx SpineWords) */
+  spine: ReactNode;
   /** colours of the spine and back, from the book's theme */
   page: string;
   ink: string;
@@ -180,7 +178,7 @@ export function LiveBook({
             {back}
           </div>
           <div className="ck-face ck-spine" style={{ background: page, color: ink }}>
-            <span style={spineFont ? { fontFamily: spineFont.display, fontWeight: spineFont.weight } : undefined}>{spine}</span>
+            {spine}
           </div>
           <div className="ck-face ck-edge" />
           <div className="ck-face ck-top" />

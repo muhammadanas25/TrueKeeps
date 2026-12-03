@@ -1,49 +1,36 @@
 /**
- * The spine: its width from the sheet count, and how its title is set (owner,
- * 2026-11-30: "consistent for large books, 15 16 sheets, and small albums,
- * 5 6 sheets", and "include the spine in the sheet of front and back as it
- * needs to be printed there").
+ * The spine's width, from the number of inner sheets.
  *
- * What: one rule that both the step 3 turnable book (ComposeScreen) and the
- * printed cover (server/print/pdf.ts, page 3 of cover.pdf, placed between
- * back and front on the covers sheet by jpegs.ts) use. So the preview's
- * proportions and the print agree.
+ * What: the owner's print file spec (Hashmi Aamir, 2026-12-02) and the cover
+ * layout spec (truekeeps-cover-layout/SPEC.md section 1, approved
+ * 2026-12-03) fix it in two steps, measured from the binder's books:
+ *   5 to 10 inner sheets   0.5 in
+ *   11 to 16 inner sheets  0.8 in
+ * The Top and Back print is back (12 in) + spine + front (12 in), so 24.5 in
+ * or 24.8 in long (server/print/jpegs.ts).
  *
- * Width: two boards plus the sheets between them. The numbers are an
- * ESTIMATE until the binder measures a real book: 3 mm a board and 1 mm a
- * sheet (a folded photo-paper sheet). 5 sheets come to 11 mm and 16 sheets
- * to 22 mm. Change SPINE_BOARD_MM / SPINE_MM_PER_SHEET once measured; the
- * preview and the print follow.
+ * One rule, three readers: the step 3 turnable book (ComposeScreen), the
+ * printed cover (server/print/pdf.ts, page 3 of cover.pdf) and the cover
+ * layout's spine text sizes (shared/cover-layout.ts). It replaces the
+ * 2026-11-30 estimate (two 3 mm boards plus 1 mm a sheet).
  *
- * Title: the book's title in its own heading font, running top to bottom (as
- * English spines read when the book lies face up), centred. It is set at half
- * the spine's width, so a thin and a thick book keep the same proportion,
- * capped so a 16-sheet book's title doesn't shout. It keeps 0.5 in clear at
- * each end, the same safe margin as the back cover (shared/back-cover.ts),
- * and shrinks to fit a long title.
+ * How the title is set on the spine (top to bottom, sizes per font pair, the
+ * Photo cover's date at the foot) is shared/cover-layout.ts layoutSpine.
  */
 
 /** Fewest and most sheets a book can have (arrange.ts MAX_SHEETS; books start at 5). */
 export const SPINE_MIN_SHEETS = 5;
 export const SPINE_MAX_SHEETS = 16;
 
-/** Each cover board's thickness, in mm (estimate, see above). */
-export const SPINE_BOARD_MM = 3;
+/** Up to this many inner sheets the spine is the thin one. */
+export const SPINE_THIN_MAX_SHEETS = 10;
 
-/** Each sheet's thickness, in mm (estimate, see above). */
-export const SPINE_MM_PER_SHEET = 1;
-
-/** The title's size as a fraction of the spine's width. */
-export const SPINE_TITLE_FRACTION = 0.5;
-
-/** The largest spine title on paper, in points. */
-export const SPINE_TITLE_MAX_PT = 20;
-
-/** Clear space at the top and bottom of the spine, in inches. */
-export const SPINE_END_CLEAR_IN = 0.5;
+/** The two spine widths, in inches. */
+export const SPINE_THIN_IN = 0.5;
+export const SPINE_THICK_IN = 0.8;
 
 /** Sheets in a book of `pages` pages, within the 5 to 16 a book can have. */
 export const sheetsFor = (pages: number) => Math.min(SPINE_MAX_SHEETS, Math.max(SPINE_MIN_SHEETS, Math.ceil(pages / 2)));
 
-/** The spine's width in mm for a book of `sheets` sheets. */
-export const spineWidthMm = (sheets: number) => 2 * SPINE_BOARD_MM + Math.min(SPINE_MAX_SHEETS, Math.max(SPINE_MIN_SHEETS, sheets)) * SPINE_MM_PER_SHEET;
+/** The spine's width in inches for a book of `sheets` inner sheets: 0.5 up to 10, 0.8 from 11. */
+export const spineWidthIn = (sheets: number): number => (sheets <= SPINE_THIN_MAX_SHEETS ? SPINE_THIN_IN : SPINE_THICK_IN);

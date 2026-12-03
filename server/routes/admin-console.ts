@@ -58,7 +58,7 @@ import { requireStaff, isOwner } from "../middleware/staff";
 import { requireOpsDb, type OpsDb } from "../ops/db";
 import { audit } from "../ops/audit";
 import { setRole } from "../ops/roles";
-import { mediaStore } from "../media";
+import { contentDisposition, mediaStore } from "../media";
 import { listRules, saveRule } from "../notify/rules";
 import { notifyEvent, resendNotification } from "../notify/outbox";
 import { percentile, BUCKET_BOUNDS } from "../analytics/latency";
@@ -504,27 +504,63 @@ adminConsoleRouter.get(
   }),
 );
 
+/** A checked print file of an order's version, with what its download is called. */
+async function printFileOf(req: Request, kind: string) {
+  const db = requireOpsDb();
+  const version = Number(req.params.version);
+  const [job] = await db.select().from(printJobs).where(and(eq(printJobs.orderId, req.params.id), eq(printJobs.version, version))).limit(1);
+  const file = job?.files?.find((f) => f.kind === kind);
+  if (!job || job.state !== "checked" || !file) return null;
+  const [order] = await db
+    .select({ n: orders.orderNumber, name: orders.contactName, address: orders.shippingAddress, placedAt: orders.createdAt })
+    .from(orders)
+    .where(eq(orders.id, job.orderId))
+    .limit(1);
+  // the stored name carries the type: interior.pdf, cover.pdf, jpegs.zip
+  const ext = path.extname(file.key) || ".pdf";
+  // "Ayesha Khan - 30 NOV 2026 - TK-301126-100.zip" (shared/order-number.ts, docs/adr/032)
+  const customer = order?.name ?? (order?.address as { fullName?: string } | undefined)?.fullName;
+  const name = printFileName({ customer, orderNumber: order?.n ?? "order", placedAt: order?.placedAt ?? new Date(), kind: file.kind, version, ext });
+  return { job, file, version, name };
+}
+
 /** A 15-minute link to one stored print file; every request is audited. */
 adminConsoleRouter.get(
   "/api/admin/ops/orders/:id/print/:version/:kind",
   asyncHandler(async (req, res) => {
-    const db = requireOpsDb();
-    const version = Number(req.params.version);
-    const [job] = await db.select().from(printJobs).where(and(eq(printJobs.orderId, req.params.id), eq(printJobs.version, version))).limit(1);
-    const file = job?.files?.find((f) => f.kind === req.params.kind);
-    if (!job || job.state !== "checked" || !file) return res.status(404).json({ error: "No checked file" });
-    const [order] = await db
-      .select({ n: orders.orderNumber, name: orders.contactName, address: orders.shippingAddress })
-      .from(orders)
-      .where(eq(orders.id, job.orderId))
-      .limit(1);
-    // the stored name carries the type: interior.pdf, cover.pdf, jpegs.zip
-    const ext = path.extname(file.key) || ".pdf";
-    // Ayesha_Khan_TK-301126-100.zip (shared/order-number.ts)
-    const customer = order?.name ?? (order?.address as { fullName?: string } | undefined)?.fullName;
-    const url = await mediaStore.signedDownload(file.key, printFileName({ customer, orderNumber: order?.n ?? "order", kind: file.kind, version, ext }), 15 * 60);
+    const found = await printFileOf(req, req.params.kind);
+    if (!found) return res.status(404).json({ error: "No checked file" });
+    const { job, file, version, name } = found;
+    const url = await mediaStore.signedDownload(file.key, name, 15 * 60);
     void audit(req, "print.download", { type: "order", id: job.orderId }, { version, kind: file.kind, sha256: file.sha256 });
     res.json({ url, sha256: file.sha256, bytes: file.bytes, expiresInSeconds: 15 * 60 });
+  }),
+);
+
+/**
+ * The printer's ZIP itself, streamed through this server (owner's print file
+ * spec, 2026-12-02: "Send ZIP"). The order page fetches it to hand to the
+ * phone's share sheet (WhatsApp), which needs the bytes on the page; a fetch
+ * from the storage bucket's own link would be blocked as another site. Staff
+ * only, audited like a download.
+ */
+adminConsoleRouter.get(
+  "/api/admin/ops/orders/:id/print/:version/jpegs/file",
+  asyncHandler(async (req, res) => {
+    const found = await printFileOf(req, "jpegs");
+    if (!found) return res.status(404).json({ error: "No checked file" });
+    const { job, file, version, name } = found;
+    const stream = await mediaStore.getStream(file.key);
+    void audit(req, "print.download", { type: "order", id: job.orderId }, { version, kind: file.kind, sha256: file.sha256, via: "share" });
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Length", String(file.bytes));
+    res.setHeader("Content-Disposition", contentDisposition(name));
+    res.setHeader("Cache-Control", "private, no-store");
+    stream.on("error", (err) => {
+      log.error({ err, orderId: job.orderId }, "[print] zip stream failed");
+      res.destroy(err);
+    });
+    stream.pipe(res);
   }),
 );
 
@@ -1183,7 +1219,7 @@ adminConsoleRouter.put(
     if (!body) return;
     const before = await getPrintSettings();
     await storage.setSetting(PRINT_SETTINGS_KEY, body, req.staff?.userId ?? null);
-    void audit(req, "print.settings", { type: "setting", id: PRINT_SETTINGS_KEY }, { sheetDpi: `${before.sheetDpi} → ${body.sheetDpi}`, coversTogether: `${before.coversTogether} → ${body.coversTogether}` });
+    void audit(req, "print.settings", { type: "setting", id: PRINT_SETTINGS_KEY }, { sheetDpi: `${before.sheetDpi} → ${body.sheetDpi}` });
     res.json(await getPrintSettings());
   }),
 );

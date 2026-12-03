@@ -2,29 +2,29 @@
  * Print JPEGs: one picture per printed SHEET, in one ZIP, for the printer
  * (owner, 2026-11-22: "jpeg according to sheet number, cover page, back, zip
  * the files"; 2026-11-28: the printer, a Noritsu QSS-3901G/3904G photo-paper
- * laser, "directly prints sheet not page separately"; docs/adr/026).
+ * laser, "directly prints sheet not page separately"; docs/adr/026; names and
+ * sizes from the owner's "Print File & Send to Printer" spec, 2026-12-02,
+ * docs/adr/032).
  *
  * What a sheet is: one photo print of an open spread, folded in the middle:
  * the two pages the customer saw side by side in the builder (toSpreads:
- * pages 1|2, 3|4, …). The files:
- *   00-covers-back-front.jpg            both covers on one sheet, back | spine |
- *                                       front (default; saves a print), or instead
- *   00-cover-front.jpg + 98-spine.jpg + 99-cover-back.jpg   each with its 3 mm bleed
- *   sheet-01-pages-01-02.jpg            pages 1 (left) and 2 (right)
- *   sheet-02-pages-03-04.jpg            …
- *   readme.txt                          what the files are, for the printer
+ * pages 1|2, 3|4, …). The ZIP holds JPEGs only, nothing else:
+ *   Sheet 01.jpg        pages 1 (left) and 2 (right)
+ *   Sheet 02.jpg        …  (always two digits)
+ *   Top and Back.jpg    the covers on one print: back | spine | front
  *
- * Sheet size, from the printer's paper (owner's choice, 2026-11-28): the
- * Noritsu's widest roll is 12 in, exactly the page height, so a sheet is the
- * full 12 in tall edge to edge (no margin top and bottom) and 24 in plus the
- * 3 mm cutting margin at each outer end long: 12 × 24.24 in. Paper width 12 in,
- * paper advance 24.24 in, well inside its 36 in maximum.
+ * Sizes are exact, cut at the trim: no bleed and no margin.
+ *   inner sheet     12 x 24 in
+ *   Top and Back    12 x (24 + spine) in: 24.5 in for 5 to 10 inner sheets,
+ *                   24.8 in for 11 to 16 (shared/spine.ts)
+ * The PDFs keep their 3 mm bleed as a record; here each page is drawn so
+ * its trim lands on the sheet and the bleed falls outside the picture.
  *
  * Resolution: 300 dpi by default, 640 dpi (the printer's native) when the
  * owner switches it on (Admin › Print queue › Print settings). A 640 dpi
- * sheet is 15,512 × 7,680 px, so pages are rendered in horizontal strips and
- * copied into one RGB buffer; memory is that buffer (357 MB at 640 dpi,
- * 79 MB at 300) plus one strip, never a whole page canvas on top.
+ * sheet is 15,360 × 7,680 px, so pages are rendered in horizontal strips and
+ * copied into one RGB buffer; memory is that buffer (354 MB at 640 dpi,
+ * 78 MB at 300) plus one strip, never a whole page canvas on top.
  *
  * Why render the PDFs rather than draw the JPEGs a second way: the JPEG of a
  * page is then exactly the PDF page, pixel for pixel, whatever changes in the
@@ -226,49 +226,46 @@ const toJpeg = (t: Target, dpi: number) =>
 /* ── sizes ─────────────────────────────────────────────────────── */
 
 /**
- * The pixel geometry of a sheet at `dpi`, from the PDF page size (trim plus
- * bleed on every side, in points). Exported for the tests.
+ * The pixel geometry of an inner sheet at `dpi`, from the PDF page size (trim
+ * plus bleed on every side, in points): two trims side by side, nothing else,
+ * so 12 x 24 in exactly. Exported for the tests.
  */
 export function sheetGeometry(pagePt: { w: number; h: number }, bleedMm: number, dpi: number) {
   const s = dpi / PT;
   const bleed = bleedMm * MM * s; // exact, in px
   const trimW = Math.round((pagePt.w - 2 * bleedMm * MM) * s);
   const trimH = Math.round((pagePt.h - 2 * bleedMm * MM) * s);
-  const end = Math.round(bleed); // the margin kept at each outer end
-  const fold = end + trimW;
   return {
-    width: fold + trimW + end,
+    width: 2 * trimW,
     height: trimH,
-    fold,
+    fold: trimW,
     // where each page's own top-left corner (its bleed corner) goes on the sheet
-    left: { x: end - bleed, y: -bleed },
-    right: { x: fold - bleed, y: -bleed },
+    left: { x: -bleed, y: -bleed },
+    right: { x: trimW - bleed, y: -bleed },
   };
 }
 
 /**
- * The covers sheet with the spine between them (owner, 2026-11-30): back |
- * spine | front, as the case is wrapped. Like a page sheet it is the full 12
- * in tall with no top or bottom margin, and keeps the 3 mm cutting margin at
- * each outer end; it is longer by the spine's width. `spinePt` is the spine
- * PDF page's width (spine plus its bleed). Exported for the tests.
+ * The Top and Back print: back | spine | front, as the case is wrapped, each
+ * at its trim, so 12 x (24 + spine) in exactly. `spinePt` is the spine PDF
+ * page's width (spine plus its bleed). Exported for the tests.
  */
 export function coverSheetGeometry(pagePt: { w: number; h: number }, spinePt: number, bleedMm: number, dpi: number) {
   const g = sheetGeometry(pagePt, bleedMm, dpi);
   const s = dpi / PT;
   const bleed = bleedMm * MM * s;
-  const trimW = g.fold - Math.round(bleed);
-  const spineX = g.fold; // where the back's trim ends
+  const trimW = g.fold;
+  const spineX = trimW; // where the back's trim ends
   const spineW = Math.round((spinePt - 2 * bleedMm * MM) * s);
   const frontX = spineX + spineW;
   return {
-    width: frontX + trimW + Math.round(bleed),
+    width: frontX + trimW,
     height: g.height,
     spineX,
     spineW,
     frontX,
     // each PDF page's own top-left corner (its bleed corner) on the sheet
-    back: { x: g.left.x, y: g.left.y },
+    back: { x: -bleed, y: -bleed },
     spine: { x: spineX - bleed, y: -bleed },
     front: { x: frontX - bleed, y: -bleed },
   };
@@ -278,185 +275,87 @@ export function coverSheetGeometry(pagePt: { w: number; h: number }, spinePt: nu
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** File names for the printer, in the ZIP's order. `sheet` counts from 1. */
-export function jpegName(kind: "covers" | "cover-front" | "cover-back" | "spine" | "sheet", sheet = 1, pages = 2): string {
-  if (kind === "covers") return "00-covers-back-front.jpg";
-  if (kind === "spine") return "98-spine.jpg";
-  if (kind === "cover-front") return "00-cover-front.jpg";
-  if (kind === "cover-back") return "99-cover-back.jpg";
-  const first = sheet * 2 - 1;
-  return `sheet-${two(sheet)}-pages-${two(first)}${pages > 1 ? `-${two(first + 1)}` : ""}.jpg`;
-}
+/** The covers' file name in the ZIP. */
+export const TOP_AND_BACK_JPEG = "Top and Back.jpg";
 
-/**
- * How many JPEGs a book's ZIP holds: one per sheet, plus the covers: one
- * print when together (back | spine | front), else one each for the front,
- * the back and, when cover.pdf has it, the spine.
- */
-export const jpegCount = (interiorPages: number, coverPages: number, coversTogether = false) =>
-  Math.ceil(interiorPages / 2) + (coversTogether && coverPages >= 2 ? 1 : coverPages);
+/** An inner sheet's file name: "Sheet 01.jpg", "Sheet 02.jpg", … (`sheet` counts from 1). */
+export const sheetJpegName = (sheet: number): string => `Sheet ${two(sheet)}.jpg`;
+
+/** How many JPEGs a book's ZIP holds: one per inner sheet, plus the Top and Back. */
+export const jpegCount = (interiorPages: number) => Math.ceil(interiorPages / 2) + 1;
 
 export interface JpegZipOptions {
-  orderNumber: string;
-  title: string;
   /** 300 (default) or 640 */
   dpi?: SheetDpi;
   /** the book's paper colour, for the empty half of a last sheet with one page */
   paper?: string;
-  /** the bleed composeInterior drew, in mm (PRINT_SPEC.bleedMm) */
+  /** the bleed composeInterior and composeCover drew, in mm (PRINT_SPEC.bleedMm) */
   bleedMm: number;
-  /**
-   * Front and back cover on ONE print, saving a sheet (owner, 2026-11-28):
-   * back on the left, front on the right, as a cover reads laid out flat;
-   * same size as a page sheet. False: each cover its own picture with bleed.
-   */
-  coversTogether?: boolean;
 }
 
 /**
- * Write the ZIP of JPEGs for one order: the inside as sheets of two pages side
- * by side, and the covers either on one sheet of their own (back | front) or
- * as two pictures with bleed. `coverPdf` has the front on page 1 and the back
- * on page 2 (composeCover). Returns how many JPEGs it holds.
+ * Write the ZIP of JPEGs for one order: the inner sheets in book order, then
+ * the Top and Back. `coverPdf` is composeCover's: the front on page 1, the
+ * back on page 2, the spine on page 3. Returns how many JPEGs it holds.
  */
 export async function composeJpegZip(
   interiorPdf: string,
   coverPdf: string,
   zipPath: string,
   info: JpegZipOptions,
-): Promise<{ files: number; sheets: number; dpi: SheetDpi; coversTogether: boolean }> {
+): Promise<{ files: number; sheets: number; dpi: SheetDpi }> {
   const dpi: SheetDpi = info.dpi ?? DEFAULT_SHEET_DPI;
   const r = await renderer();
   const open = (file: string) => r.pdfjs.getDocument({ data: new Uint8Array(readFileSync(file)), disableFontFace: true, standardFontDataUrl: r.fonts, verbosity: 0 }).promise;
+  const coverDoc = await open(coverPdf);
+  if (coverDoc.numPages < 3) {
+    await coverDoc.destroy();
+    throw new Error(`cover.pdf has ${coverDoc.numPages} pages; the Top and Back needs front, back and spine`);
+  }
   const zip = zipWriter(zipPath);
   let jpegs = 0;
-
-  // a cover page: the whole PDF page, bleed included
-  const coverDoc = await open(coverPdf);
-  const coverJpeg = async (n: number) => {
-    const page = await coverDoc.getPage(n);
-    const vp = page.getViewport({ scale: dpi / PT });
-    const t = blankTarget(Math.round(vp.width), Math.round(vp.height), "#ffffff");
-    await renderInto(r, page, dpi, t, 0, 0, 0, t.width);
-    page.cleanup();
-    return toJpeg(t, dpi);
-  };
-
-  const together = Boolean(info.coversTogether) && coverDoc.numPages >= 2;
-  /** Two PDF pages side by side on one sheet (the fold between them). */
-  const sheetOf = async (leftPage: PdfPage, rightPage: PdfPage | null, reuse: Target | undefined, paper: string) => {
-    const [, , pw, ph] = leftPage.view;
-    const g = sheetGeometry({ w: pw, h: ph }, info.bleedMm, dpi);
-    const t = blankTarget(g.width, g.height, paper, reuse);
-    await renderInto(r, leftPage, dpi, t, g.left.x, g.left.y, 0, g.fold);
-    if (rightPage) await renderInto(r, rightPage, dpi, t, g.right.x, g.right.y, g.fold, g.width);
-    return { t, g };
-  };
-
   let sheets = 0;
-  let size = { width: 0, height: 0 };
-  let coverSize: { width: number; height: number; spine: number } | null = null;
-  const withSpine = coverDoc.numPages >= 3;
   try {
-    if (together && coverDoc.numPages >= 3) {
-      // back | spine | front on one print
-      const back = await coverDoc.getPage(2);
-      const front = await coverDoc.getPage(1);
-      const spine = await coverDoc.getPage(3);
-      const [, , pw, ph] = back.view;
-      const cg = coverSheetGeometry({ w: pw, h: ph }, spine.view[2], info.bleedMm, dpi);
-      const t = blankTarget(cg.width, cg.height, "#ffffff");
-      await renderInto(r, back, dpi, t, cg.back.x, cg.back.y, 0, cg.spineX);
-      await renderInto(r, spine, dpi, t, cg.spine.x, cg.spine.y, cg.spineX, cg.frontX);
-      await renderInto(r, front, dpi, t, cg.front.x, cg.front.y, cg.frontX, cg.width);
-      back.cleanup();
-      front.cleanup();
-      spine.cleanup();
-      coverSize = { width: cg.width, height: cg.height, spine: cg.spineW };
-      await zip.add(jpegName("covers"), await toJpeg(t, dpi));
-      jpegs++;
-    } else if (together) {
-      // a cover.pdf from before the spine: back | front
-      const back = await coverDoc.getPage(2);
-      const front = await coverDoc.getPage(1);
-      const { t } = await sheetOf(back, front, undefined, "#ffffff");
-      back.cleanup();
-      front.cleanup();
-      await zip.add(jpegName("covers"), await toJpeg(t, dpi));
-      jpegs++;
-    } else if (coverDoc.numPages >= 1) {
-      await zip.add(jpegName("cover-front"), await coverJpeg(1));
-      jpegs++;
-    }
     const doc = await open(interiorPdf);
     try {
       let sheet: Target | undefined;
       for (let p = 1; p <= doc.numPages; p += 2) {
         sheets++;
         const left = await doc.getPage(p);
-        const hasRight = p + 1 <= doc.numPages;
-        const right = hasRight ? await doc.getPage(p + 1) : null;
-        const { t, g } = await sheetOf(left, right, sheet, info.paper ?? "#ffffff");
+        const right = p + 1 <= doc.numPages ? await doc.getPage(p + 1) : null;
+        const [, , pw, ph] = left.view;
+        const g = sheetGeometry({ w: pw, h: ph }, info.bleedMm, dpi);
+        const t = blankTarget(g.width, g.height, info.paper ?? "#ffffff", sheet);
         sheet = t;
-        size = { width: g.width, height: g.height };
+        await renderInto(r, left, dpi, t, g.left.x, g.left.y, 0, g.fold);
+        if (right) await renderInto(r, right, dpi, t, g.right.x, g.right.y, g.fold, g.width);
         left.cleanup();
         right?.cleanup();
-        await zip.add(jpegName("sheet", sheets, hasRight ? 2 : 1), await toJpeg(t, dpi));
+        await zip.add(sheetJpegName(sheets), await toJpeg(t, dpi));
         jpegs++;
       }
     } finally {
       await doc.destroy();
     }
-    if (!together && coverDoc.numPages >= 3) {
-      await zip.add(jpegName("spine"), await coverJpeg(3));
-      jpegs++;
-    }
-    if (!together && coverDoc.numPages >= 2) {
-      await zip.add(jpegName("cover-back"), await coverJpeg(2));
-      jpegs++;
-    }
+
+    // back | spine | front on one print
+    const back = await coverDoc.getPage(2);
+    const front = await coverDoc.getPage(1);
+    const spine = await coverDoc.getPage(3);
+    const [, , pw, ph] = back.view;
+    const cg = coverSheetGeometry({ w: pw, h: ph }, spine.view[2], info.bleedMm, dpi);
+    const t = blankTarget(cg.width, cg.height, "#ffffff");
+    await renderInto(r, back, dpi, t, cg.back.x, cg.back.y, 0, cg.spineX);
+    await renderInto(r, spine, dpi, t, cg.spine.x, cg.spine.y, cg.spineX, cg.frontX);
+    await renderInto(r, front, dpi, t, cg.front.x, cg.front.y, cg.frontX, cg.width);
+    back.cleanup();
+    front.cleanup();
+    spine.cleanup();
+    await zip.add(TOP_AND_BACK_JPEG, await toJpeg(t, dpi));
+    jpegs++;
   } finally {
     await coverDoc.destroy();
   }
-
-  const inches = (px: number) => (px / dpi).toFixed(2);
-  const readme = [
-    `TrueKeeps order ${info.orderNumber}: ${info.title}`,
-    "",
-    "One JPEG per printed sheet, in book order:",
-    ...(together && coverSize
-      ? [
-          "  00-covers-back-front.jpg      the covers on one sheet: BACK cover on the left, then",
-          "                                the SPINE, then the FRONT cover on the right",
-        ]
-      : together
-        ? [
-            "  00-covers-back-front.jpg      the covers on one sheet: BACK cover on the left,",
-            "                                FRONT cover on the right, same size as a page sheet",
-          ]
-        : ["  00-cover-front.jpg            the front cover (with 3 mm bleed on every side)"]),
-    "  sheet-NN-pages-AA-BB.jpg      sheet NN: page AA on the left, page BB on the right,",
-    "                                as one print, folded in the middle",
-    ...(!together && withSpine ? ["  98-spine.jpg                  the spine (with 3 mm bleed on every side)"] : []),
-    ...(together ? [] : ["  99-cover-back.jpg             the back cover (with 3 mm bleed on every side)"]),
-    ...(coverSize
-      ? [
-          "",
-          `Cover sheet: ${coverSize.width} x ${coverSize.height} px (${inches(coverSize.width)} x ${inches(coverSize.height)} in): 12 in back,`,
-          `${inches(coverSize.spine)} in spine, 12 in front, 3 mm at each outer end. The spine width is an`,
-          "estimate (2 boards of 3 mm + 1 mm a sheet): tell us if your binding needs another.",
-        ]
-      : []),
-    "",
-    `Sheets: ${sheets} for the pages${together ? " + 1 for the covers" : ""}. Each sheet is 12 in tall (the full paper width, edge to edge)`,
-    `and 24 in plus 3 mm at each outer end long: ${size.width} x ${size.height} px`,
-    `(${inches(size.width)} x ${inches(size.height)} in) at ${dpi} dpi, sRGB.`,
-    "The fold is exactly in the middle of the 24 in. Trim 3 mm off each end.",
-    "",
-    "Rendered from interior.pdf and cover.pdf, so they match them exactly.",
-    "",
-  ].join("\r\n");
-  await zip.add("readme.txt", Buffer.from(readme, "utf8"));
   await zip.end();
-  return { files: jpegs, sheets, dpi, coversTogether: together };
+  return { files: jpegs, sheets, dpi };
 }

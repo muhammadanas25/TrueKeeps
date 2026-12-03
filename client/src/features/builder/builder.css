@@ -351,22 +351,45 @@
 .bb-cover { width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; }
 .bb-cover::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7%; background: linear-gradient(to right, rgba(0,0,0,0.16), transparent); z-index: 3; pointer-events: none; }
 /*
- * Cover lettering (owner, 2026-11-22). Sizes are fractions of the cover's width
- * (--pw), so a phone preview is the same cover made smaller and a title wraps
- * where it prints. Golden-ratio scale: title 0.054, the line under it
- * 0.054 ÷ φ ≈ 0.0334. The title never runs wider than 6 in on the 12 in cover
- * (50%) and never more than two lines (TITLE_MAX in data.ts keeps it there).
+ * Cover lettering. On the spec's styles (Minimal = classic, Just text =
+ * minimal, Photo cover = moment; truekeeps-cover-layout/SPEC.md, owner
+ * 2026-12-03) the words are placed by shared/cover-layout.ts, the layout the
+ * print uses, and drawn by CoverWords.tsx: blocks across the cover's width,
+ * the layout's lines joined by <br>, never wrapped or cut by the browser.
+ * Their top and size come inline, in fractions of the cover's width (--pw).
  */
-.bb-cover-title { font-family: var(--bk-head, var(--font-display)); font-weight: var(--bk-head-w, var(--fw-semibold)); font-size: calc(var(--pw) * 0.054); line-height: 1.16; letter-spacing: -0.01em; max-width: 50%; margin-left: auto; margin-right: auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.bb-cover-sub { font-family: var(--bk-body, var(--font-body)); font-weight: var(--bk-body-w, 400); font-size: calc(var(--pw) * 0.0334); line-height: 1.3; opacity: 0.85; margin-top: 0.45em; max-width: 50%; margin-left: auto; margin-right: auto; overflow-wrap: anywhere; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-cl { position: absolute; inset: 0; }
+.bb-cl-block { position: absolute; left: 0; right: 0; margin: 0; text-align: center; white-space: nowrap; letter-spacing: 0; }
+.bb-cl-title { font-family: var(--bk-head, var(--font-display)); font-weight: var(--bk-head-w, var(--fw-semibold)); }
+.bb-cl-date { font-family: var(--bk-body, var(--font-body)); font-weight: var(--bk-body-w, 400); opacity: 0.85; }
+/* a retired font's words: the older styles, centred on the spec's line, wrapping rather than cut */
+.bb-cl-legacy { position: absolute; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+.bb-cl-legacy .bb-cover-title, .bb-cl-legacy .bb-cover-sub { max-width: none; }
+/*
+ * The spine's words (CoverWords.tsx SpineWords): each line at its printed size
+ * and place along the 12 in, sized from the spine's height (container units),
+ * turned a quarter clockwise so it reads top to bottom, centred across the spine.
+ */
+.bb-spine-words { position: absolute; inset: 0; container-type: size; overflow: hidden; pointer-events: none; }
+.bb-spine-run { position: absolute; left: 50%; transform-origin: 0 0; white-space: nowrap; line-height: 1; letter-spacing: 0; }
+.bb-spine-run.head { font-family: var(--bk-head, var(--font-display)); font-weight: var(--bk-head-w, 700); }
+.bb-spine-run.body { font-family: var(--bk-body, var(--font-body)); font-weight: var(--bk-body-w, 400); }
+.bb-spine-legacy { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); writing-mode: vertical-rl; white-space: nowrap; line-height: 1; font-weight: 700; font-size: 45cqw; }
+/*
+ * The older lettering, still used by the pattern cover and the styles retired
+ * before 2026-11-22: golden-ratio sizes (title 0.054 of the cover, the line
+ * under it 0.054 / 1.618), at most 6 in wide. Nothing is clamped or cut with
+ * "..." (spec section 7); a long line wraps.
+ */
+.bb-cover-title { font-family: var(--bk-head, var(--font-display)); font-weight: var(--bk-head-w, var(--fw-semibold)); font-size: calc(var(--pw) * 0.054); line-height: 1.16; letter-spacing: -0.01em; max-width: 50%; margin-left: auto; margin-right: auto; overflow-wrap: anywhere; }
+.bb-cover-sub { font-family: var(--bk-body, var(--font-body)); font-weight: var(--bk-body-w, 400); font-size: calc(var(--pw) * 0.0334); line-height: 1.3; opacity: 0.85; margin-top: 0.45em; max-width: 50%; margin-left: auto; margin-right: auto; overflow-wrap: anywhere; }
 .bb-cover [contenteditable]:focus { outline: 2px dashed rgba(42,30,92,0.5); outline-offset: 4px; border-radius: 2px; }
 .bb-cover-full .bb-ph { position: absolute; inset: 0; border-radius: 0; }
 .bb-cover-full .bb-cover-text { position: absolute; left: 8%; right: 8%; bottom: 8%; z-index: 2; padding: 5% 6%; border-radius: 8px; }
 .bb-cover-framed { padding: 8%; }
 .bb-cover-framed .bb-ph { flex: 1; min-height: 0; }
 .bb-cover-framed .bb-cover-text { text-align: center; padding-top: 6%; flex: none; }
-/* "Just text": the title block centred on the 38.2% line (golden ratio), inside the 0.75 in margin */
-.bb-cover.bb-cover-minimal { text-align: center; padding: 6.25%; }
+/* "Just text": words only, placed by the cover layout (.bb-cl) */
 /* "Pattern" cover: the tile fills the cover, the title sits on a plate (shared/patterns.ts) */
 .bb-cover-art { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bb-cover-plate { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
@@ -374,7 +397,6 @@
 .bb-cover-plate .bb-cover-title, .bb-cover-plate .bb-cover-sub { max-width: 78%; }
 .bb-cover-plate .rule { width: 9%; height: 2px; margin: 3.5% 0 0; flex: none; }
 .bb-cover-plate .bb-cover-sub { margin-top: 3%; }
-.bb-cover.bb-cover-minimal > div { position: absolute; left: 6.25%; right: 6.25%; top: 38.2%; transform: translateY(-50%); }
 .bb-cover-minimal .rule { width: 12%; height: 2px; margin: 5% auto 0; }
 .bb-cover-split .bb-ph { height: 55%; border-radius: 0; flex: none; }
 .bb-cover-split .bb-cover-text { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 9%; }

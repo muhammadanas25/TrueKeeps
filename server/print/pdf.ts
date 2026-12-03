@@ -10,8 +10,10 @@
  *                 + bleed, each cover style drawn as the preview draws it,
  *                 and the spine (page 3), its width from the sheet count
  *
- * The print spec (trim, bleed) is PRINT_SPEC below; when the printer sends
- * theirs, that is the one place to change.
+ * The print spec (trim, bleed) is PRINT_SPEC below. The PDFs keep their
+ * 3 mm bleed as a record, but the printer gets the JPEGs, which jpegs.ts cuts
+ * exactly at the trim (owner's print file spec, 2026-12-02: no bleed, no
+ * margin).
  *
  * Page geometry is transcribed from builder.css, the same source
  * client/src/features/builder/print.ts uses for slot sizes:
@@ -37,7 +39,22 @@ import sharp from "sharp";
 import type { BuilderDocument } from "@shared/document";
 import { bookTheme, contrastRatio, deriveTheme } from "../../client/src/features/builder/palette";
 import { LOGO_PATHS, LOGO_VIEWBOX } from "./logo";
-import { SPINE_END_CLEAR_IN, SPINE_TITLE_FRACTION, SPINE_TITLE_MAX_PT, sheetsFor, spineWidthMm } from "@shared/spine";
+import { sheetsFor, spineWidthIn } from "@shared/spine";
+import {
+  FRONT_TEXT,
+  MINIMAL_PHOTO,
+  PHOTO_COVER_PHOTO,
+  baselineIn,
+  coverKind,
+  layoutFront,
+  layoutSpine,
+  loadCoverFaces,
+  spineBaselineX,
+  type CoverBlock,
+  type CoverFaces,
+  type SpineRun,
+} from "@shared/cover-layout";
+import type { PairId } from "@shared/fonts";
 import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { PATTERN_COVER_UNITS, PATTERN_PLATE, patternById, type CoverPattern } from "@shared/patterns";
 import { CAPTION_SIZE } from "../../client/src/features/builder/data";
@@ -349,17 +366,16 @@ async function coverPhoto(manifest: PrintManifest, wIn: number, hIn: number, doc
 }
 
 /**
- * The title, a short rule (no cover uses it since the owner dropped the
- * dash on 2026-11-30) and the line under it, centred on `cx` and
- * vertically centred on `cy`, never wider than 6 in (half the cover) and never
- * more than two lines: the title steps down in size until it fits, as the
- * preview does (builder.css .bb-cover-title). Sizes follow the golden-ratio
- * scale: title 0.054 of the cover, the line under it ÷ 1.618.
+ * The title and the line under it for the covers the cover spec doesn't
+ * cover: the pattern cover's plate, and any cover in a retired font (no
+ * metrics, so no shared layout; these books print in the standard PDF fonts
+ * as they always did). Centred on `cx`, vertically centred on `cy`, at most
+ * `maxW` wide. The title steps down in size until it is two lines at most;
+ * the line under it wraps rather than being cut (spec section 7: never "...").
  */
-function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: ReturnType<typeof bookTheme>, W: number, cx: number, cy: number, withRule: boolean) {
+function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: ReturnType<typeof bookTheme>, W: number, cx: number, cy: number, maxW = W * 0.5) {
   const title = (doc.title || "").trim();
   const sub = (doc.subtitle ?? "").trim();
-  const maxW = W * 0.5;
   let size = W * (doc.fontId === "script" ? 0.07 : 0.054);
   const titleFont = fonts.head;
   pdf.font(titleFont).fontSize(size);
@@ -370,23 +386,33 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
   const titleH = title ? pdf.heightOfString(title, { width: maxW, align: "center" }) : 0;
   const subSize = size / 1.618;
   const gap = size * 0.4;
-  const ruleH = withRule ? 2 : 0;
-  const subH = sub ? subSize * 1.3 : 0;
-  const total = titleH + (withRule ? gap + ruleH : 0) + (sub ? gap + subH : 0);
+  pdf.font(fonts.body).fontSize(subSize);
+  const subH = sub ? pdf.heightOfString(sub, { width: maxW, align: "center" }) : 0;
+  const total = titleH + (sub ? gap + subH : 0);
   let y = cy - total / 2;
   if (title) {
     pdf.fillColor(theme.ink).font(titleFont).fontSize(size).text(title, cx - maxW / 2, y, { width: maxW, align: "center" });
     y += titleH;
   }
-  if (withRule) {
-    y += gap;
-    pdf.rect(cx - W * 0.03, y, W * 0.06, ruleH).fill(theme.accent);
-    y += ruleH;
-  }
   if (sub) {
     y += gap;
-    pdf.fillColor(theme.ink).font(fonts.body).fontSize(subSize).text(sub, cx - maxW / 2, y, { width: maxW, align: "center", lineBreak: false, ellipsis: true });
+    pdf.fillColor(theme.ink).font(fonts.body).fontSize(subSize).text(sub, cx - maxW / 2, y, { width: maxW, align: "center" });
   }
+}
+
+/**
+ * Draw one block of the shared cover layout (shared/cover-layout.ts): each
+ * line on its own, centred on the block's centre line at the baseline the
+ * layout gives, never wrapped again here. `ox`, `oy` are the trim's top-left
+ * corner on this page, in points.
+ */
+function drawCoverBlock(pdf: Pdf, block: CoverBlock, font: string, faces: CoverFaces, ink: string, ox: number, oy: number) {
+  const face = block.role === "head" ? faces.head : faces.body;
+  pdf.font(font).fontSize(block.sizePt).fillColor(ink);
+  block.lines.forEach((line, i) => {
+    const w = pdf.widthOfString(line);
+    pdf.text(line, ox + block.centerX * PT_PER_IN - w / 2, oy + baselineIn(block, i, face) * PT_PER_IN, { lineBreak: false, baseline: "alphabetic" });
+  });
 }
 
 /**
@@ -395,12 +421,14 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
  * and front; its width is an estimate until the binder measures a book,
  * shared/spine.ts).
  *
- * The front is drawn per cover style, with the same geometry as the preview
- * (builder.css / upload.css), so what was approved is what prints:
- *   classic ("Minimal")   inside a 0.75 in margin, a square photo centred in
- *                         the top 61.8%, the words centred in the 38.2% below
- *   moment ("Full Picture") the photo inside a 0.5 in border, no words
- *   minimal ("Just text") the words centred on the 38.2% line
+ * The front follows the cover spec (truekeeps-cover-layout/SPEC.md, owner
+ * 2026-12-03) through the layout the preview also uses
+ * (shared/cover-layout.ts), so the lines break in the same places:
+ *   classic ("Minimal")   the photo 8 x 6 in at (2, 1.25) in, the title and
+ *                         date centred together around 9.0 in, 8 in wide
+ *   moment ("Photo cover") the photo 11 x 11 in inside a 0.5 in border, no
+ *                         words (they go on the spine)
+ *   minimal ("Just text") the title and date centred around 5.6 in, 9 in wide
  *   pattern               the pattern across the cover and bleed, the words
  *                         on a plate whose top is on the 61.8% line
  *   older styles          the photo full-bleed with the title in a band at
@@ -408,9 +436,10 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
  * The back is the page colour with the "Album Back Template" marks: the logo
  * bottom left, the QR bottom right (drawBack, shared/back-cover.ts), indigo
  * or white by contrast (logoColourOn).
- * Page 3 is the spine (drawSpine, shared/spine.ts): its width from the sheet
- * count (`opts.sheets`, else the document's pages), the title in the book's
- * heading font.
+ * Page 3 is the spine (drawSpine): 0.5 in wide up to 10 inner sheets, 0.8 in
+ * from 11 (shared/spine.ts; `opts.sheets`, else the document's pages), with
+ * the spec's spine text (layoutSpine). A book in a retired font keeps the
+ * older layout for its words (coverWords, drawLegacySpine).
  */
 export async function composeCover(doc: BuilderDocument, manifest: PrintManifest, path: string, opts: { sheets?: number } = {}): Promise<{ pages: number }> {
   const { pdf, W, H, B } = newPdf(`${doc.title || "TrueKeeps book"} (cover)`);
@@ -419,32 +448,40 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
   const inch = PT_PER_IN;
   const style = doc.coverStyle;
   const fonts = await printFonts(pdf, doc.fontId);
+  const faces = await loadCoverFaces(doc.fontId);
+  const pair = doc.fontId as PairId;
+  const kind = coverKind(style);
+  const title = doc.title ?? "";
+  const date = doc.subtitle ?? "";
 
   // ── front
   addPage(pdf, W, H, B, theme.page);
-  if (style === "classic") {
-    const m = W * 0.0625;
-    const live = H - 2 * m;
-    const photoPart = live * 0.618;
-    const side = photoPart * 0.92;
-    const img = await coverPhoto(manifest, side / inch, side / inch, doc);
-    const x = B + (W - side) / 2;
-    const y = B + m + (photoPart - side) / 2;
-    if (img) pdf.image(img, x, y, { width: side, height: side });
-    else pdf.rect(x, y, side, side).fill(theme.soft);
-    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + m + photoPart + (live * 0.382) / 2, false);
+  const photoAt = async (box: { x: number; y: number; w: number; h: number }) => {
+    const img = await coverPhoto(manifest, box.w, box.h, doc);
+    const [x, y, w, h] = [B + box.x * inch, B + box.y * inch, box.w * inch, box.h * inch];
+    if (img) pdf.image(img, x, y, { width: w, height: h });
+    else pdf.rect(x, y, w, h).fill(theme.soft);
+  };
+  if (kind === "minimal" || kind === "text") {
+    if (kind === "minimal") await photoAt(MINIMAL_PHOTO);
+    if (faces) {
+      const L = layoutFront(kind, pair, title, date, faces);
+      if (L.title) drawCoverBlock(pdf, L.title, fonts.head, faces, theme.ink, B, B);
+      if (L.date) drawCoverBlock(pdf, L.date, fonts.body, faces, theme.ink, B, B);
+    } else {
+      // a retired font: its own words, on the spec's centre line and width
+      const spec = FRONT_TEXT[kind];
+      coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + spec.centerY * inch, spec.boxW * inch);
+    }
   } else if (style === "moment") {
-    const border = W * 0.041667;
-    const img = await coverPhoto(manifest, (W - 2 * border) / inch, (H - 2 * border) / inch, doc);
-    if (img) pdf.image(img, B + border, B + border, { width: W - 2 * border, height: H - 2 * border });
-  } else if (style === "minimal") {
-    coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + H * 0.382, false);
+    const img = await coverPhoto(manifest, PHOTO_COVER_PHOTO.w, PHOTO_COVER_PHOTO.h, doc);
+    if (img) pdf.image(img, B + PHOTO_COVER_PHOTO.x * inch, B + PHOTO_COVER_PHOTO.y * inch, { width: PHOTO_COVER_PHOTO.w * inch, height: PHOTO_COVER_PHOTO.h * inch });
   } else if (style === "pattern") {
     drawPattern(pdf, patternById(doc.coverPattern), W, H, B);
     const pat = patternById(doc.coverPattern);
     const P = PATTERN_PLATE;
     pdf.rect(B + P.x * W, B + P.y * H, P.w * W, P.h * H).fill(pat.plate);
-    coverWords(pdf, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H, false);
+    coverWords(pdf, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H);
   } else {
     // older styles (Full photo, Framed, Split, Truekeeps Design): as before
     if (manifest.cover) {
@@ -472,33 +509,58 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
 
   // ── spine (page 3): the back's colour, the title in the book's heading font
   const spineInk = contrastRatio(theme.ink, backColour) >= 4.5 ? theme.ink : logoColourOn(backColour);
-  drawSpine(pdf, H, B, spineWidthMm(opts.sheets ?? sheetsFor(doc.pages?.length ?? 0)) * MM, backColour, spineInk, doc.title ?? "", fonts.head);
+  const spineIn = spineWidthIn(opts.sheets ?? sheetsFor(doc.pages?.length ?? 0));
+  const spinePage = spineBlank(pdf, H, B, spineIn * inch, backColour);
+  if (faces) {
+    const L = layoutSpine(kind, pair, title, date, spineIn, faces);
+    if (L.title) drawSpineRun(pdf, spinePage, spineIn, L.title, fonts.head, faces, spineInk);
+    if (L.date) drawSpineRun(pdf, spinePage, spineIn, L.date, fonts.body, faces, spineInk);
+  } else drawLegacySpine(pdf, spinePage, H, spineIn * inch, spineInk, title, fonts.head);
 
   await file.end();
   return { pages: 3 };
 }
 
 /**
- * The spine as its own PDF page (shared/spine.ts): S wide by the cover's
- * height, with the 3 mm bleed all round, in the back cover's colour, so the
- * covers sheet reads back | spine | front as one wrap (jpegs.ts).
- *
- * The title runs top to bottom (rotated a quarter turn clockwise), centred,
- * set at half the spine's width up to SPINE_TITLE_MAX_PT, and shrunk to fit
- * between 0.5 in clear ends. Its capitals are centred across the spine, using
- * the font's own cap height, so it sits in the middle whatever the face.
+ * The spine as its own PDF page: S wide by the cover's height, with the 3 mm
+ * bleed all round, in the back cover's colour, so the Top and Back print
+ * reads back | spine | front as one wrap (jpegs.ts). Returns the trim's
+ * top-left corner on the page, in points.
  */
-function drawSpine(pdf: Pdf, H: number, B: number, S: number, ground: string, ink: string, title: string, font: string): void {
+function spineBlank(pdf: Pdf, H: number, B: number, S: number, ground: string): { ox: number; oy: number } {
   pdf.addPage({ size: [S + 2 * B, H + 2 * B], margin: 0 });
   const dict = (pdf.page as unknown as { dictionary: { data: Record<string, unknown> } }).dictionary.data;
   dict.TrimBox = [B, B, B + S, B + H];
   dict.BleedBox = [0, 0, S + 2 * B, H + 2 * B];
   pdf.rect(0, 0, S + 2 * B, H + 2 * B).fill(ground);
+  return { ox: B, oy: B };
+}
+
+/**
+ * One line of spine text from the shared layout (shared/cover-layout.ts
+ * layoutSpine): turned a quarter clockwise so it reads top to bottom with the
+ * letters' tops towards the front cover, starting `run.start` inches from the
+ * top, its baseline where spineBaselineX puts it (the line box centred across
+ * the spine), as the preview's CSS places it.
+ */
+function drawSpineRun(pdf: Pdf, at: { ox: number; oy: number }, spineIn: number, run: SpineRun, font: string, faces: CoverFaces, ink: string): void {
+  const face = run.role === "head" ? faces.head : faces.body;
+  pdf.save();
+  pdf.translate(at.ox + spineBaselineX(spineIn, run, face) * PT_PER_IN, at.oy + run.start * PT_PER_IN).rotate(90);
+  pdf.font(font).fontSize(run.sizePt).fillColor(ink).text(run.text, 0, 0, { lineBreak: false, baseline: "alphabetic" });
+  pdf.restore();
+}
+
+/**
+ * The spine of a book in a retired font (no shared layout for those): the
+ * title top to bottom, centred, at half the spine's width up to 20 pt, shrunk
+ * to fit between 1 in clear ends, its capitals centred across the spine.
+ */
+function drawLegacySpine(pdf: Pdf, at: { ox: number; oy: number }, H: number, S: number, ink: string, title: string, font: string): void {
   const text = title.trim();
   if (!text) return;
-
-  const room = H - 2 * SPINE_END_CLEAR_IN * PT_PER_IN;
-  let size = Math.min(S * SPINE_TITLE_FRACTION, SPINE_TITLE_MAX_PT);
+  const room = H - 2 * PT_PER_IN;
+  let size = Math.min(S * 0.5, 20);
   pdf.font(font).fontSize(size);
   const w = pdf.widthOfString(text);
   if (w > room) {
@@ -511,7 +573,7 @@ function drawSpine(pdf: Pdf, H: number, B: number, S: number, ground: string, in
   const asc = (f.ascender / 1000) * size;
   const cap = ((f.capHeight || f.ascender * 0.7) / 1000) * size;
   pdf.save();
-  pdf.translate(B + S / 2, B + H / 2).rotate(90);
+  pdf.translate(at.ox + S / 2, at.oy + H / 2).rotate(90);
   pdf.fillColor(ink).text(text, -width / 2, -asc + cap / 2, { lineBreak: false });
   pdf.restore();
 }

@@ -106,9 +106,9 @@ export function PrintQueuePage({ me }: { me: StaffMe }) {
   );
 }
 
-type Settings = { sheetDpi: 300 | 640; coversTogether: boolean };
+type Settings = { sheetDpi: 300 | 640 };
 
-/** The printer switches (owner only): sheet resolution, and covers on one sheet or two. */
+/** The printer switch (owner only): sheet resolution. The covers are always one Top and Back print (docs/adr/032). */
 function PrintSettings() {
   const q = useAdminQuery<Settings>(["print-settings"], "/api/admin/ops/print-settings");
   const qc = useQueryClient();
@@ -121,7 +121,7 @@ function PrintSettings() {
       await qc.invalidateQueries({ queryKey: ["print-settings"] });
       setMsg({
         ok: true,
-        text: `Saved. New print files: ${next.sheetDpi} dpi, ${next.coversTogether ? "both covers on one sheet" : "each cover on its own"}. To remake an order's files, use "Rebuild as a new version" on it.`,
+        text: `Saved. New print files: ${next.sheetDpi} dpi. To remake an order's files, use "Rebuild as a new version" on it.`,
       });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -131,7 +131,7 @@ function PrintSettings() {
     <section className="oc-card" aria-labelledby="ps" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <h2 id="ps">Print settings</h2>
       <p className="oc-sub" style={{ margin: 0 }}>
-        The ZIP for the printer has one JPEG per sheet: two pages side by side, 12 in tall (the full paper width) and 24 in plus 3 mm at each end long, plus the covers.
+        The ZIP for the printer holds JPEGs only: Sheet 01, Sheet 02 and so on, each two pages side by side at exactly 12 x 24 in, and Top and Back, the back cover, spine and front cover at 12 x 24.5 in (up to 10 sheets) or 12 x 24.8 in (11 to 16 sheets). No bleed, no margin.
       </p>
       {q.error ? <ErrorNote error={q.error} /> : null}
       {q.data ? (
@@ -145,33 +145,6 @@ function PrintSettings() {
               ] as const
             ).map(([dpi, label, hint]) => (
               <button key={dpi} type="button" className="oc-btn" aria-pressed={q.data!.sheetDpi === dpi} style={q.data!.sheetDpi === dpi ? { background: "#2A1E5C", color: "#fff" } : undefined} onClick={() => void choose({ sheetDpi: dpi })}>
-                {label}
-                <span className="oc-small" style={{ fontWeight: 500, color: "inherit", opacity: 0.85 }}>
-                  {hint}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
-      {q.data ? (
-        <div className="oc-field" role="group" aria-label="Covers">
-          Covers
-          <div className="oc-row">
-            {(
-              [
-                [true, "Both on one sheet", "back cover left, front right: saves a print"],
-                [false, "Separate", "front and back each on their own print"],
-              ] as const
-            ).map(([together, label, hint]) => (
-              <button
-                key={label}
-                type="button"
-                className="oc-btn"
-                aria-pressed={q.data!.coversTogether === together}
-                style={q.data!.coversTogether === together ? { background: "#2A1E5C", color: "#fff" } : undefined}
-                onClick={() => void choose({ coversTogether: together })}
-              >
                 {label}
                 <span className="oc-small" style={{ fontWeight: 500, color: "inherit", opacity: 0.85 }}>
                   {hint}

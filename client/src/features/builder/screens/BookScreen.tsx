@@ -41,9 +41,10 @@ import { FINISHES, PRICE_LIST, formatPKR, quote } from "@shared/pricing";
 import { Book3D, GridWire, Ph, shiftColor, type Book3DApi } from "../book";
 import { ARRANGEMENTS, arrangeBook, arrangementOf, arrangementThatFits, densityOf, sheetRange, type ArrangementId } from "../arrange";
 import { bookPhotos, occasionById, toSpreads, type PageFrame } from "../data";
-import { fontById } from "../looks";
 import { bookTheme } from "../palette";
 import { PageRibbon } from "../PageRibbon";
+import { SpineWords } from "../CoverWords";
+import { sheetsFor } from "@shared/spine";
 import type { BuilderState } from "../state";
 import { useNarrow } from "../useNarrow";
 import { SheetGrip } from "../SheetGrip";
@@ -434,8 +435,18 @@ export function BookScreen({
   );
 }
 
-/** The spine's colours and lettering for a book (used by the phone ribbon's cover). */
+/** The spine's colours and words for a book (used by the phone ribbon's cover): the words as they print (SpineWords). */
 export function spineOf(state: BuilderState) {
   const theme = bookTheme(state.themeId, state.pageColor);
-  return { bg: shiftColor(theme.page, theme.dark ? -0.06 : -0.05), ink: theme.ink, font: fontById(state.fontId).display };
+  const occ = occasionById(state.occasion);
+  const words = (
+    <SpineWords
+      coverStyle={state.coverStyle}
+      fontId={state.fontId}
+      title={state.title.trim() || occ.suggestedTitle}
+      date={state.subtitle ?? occ.subtitle}
+      sheets={sheetsFor(state.pages.length)}
+    />
+  );
+  return { bg: shiftColor(theme.page, theme.dark ? -0.06 : -0.05), ink: theme.ink, words };
 }

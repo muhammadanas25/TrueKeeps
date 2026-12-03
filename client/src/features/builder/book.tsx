@@ -43,6 +43,8 @@ import { contrastRatio, deriveTheme } from "./palette";
 import { LOGO_PATHS, LOGO_VIEWBOX } from "@shared/logo";
 import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { lookClasses, usePageLook } from "./looks";
+import { CoverWords } from "./CoverWords";
+import { MINIMAL_PHOTO } from "@shared/cover-layout";
 import { SlotHit } from "./reframe";
 import { hasImage, photoSources, type PhotoVariant } from "./upload/previews";
 
@@ -733,6 +735,7 @@ export function CoverFace({
     : { id: "c", label: "your cover photo", shade: 0 };
   const titleEl = editable ? (
     <div
+      key={title}
       className="bb-cover-title"
       contentEditable
       suppressContentEditableWarning
@@ -756,23 +759,25 @@ export function CoverFace({
   const coverPlacement = look.coverFrame && look.coverFrame.photoId === photo.id ? look.coverFrame : null;
   // a pattern's SVG id must be unique on the page: several covers can show at once
   const patternUid = useId().replace(/:/g, "");
-  const sub = <div className="bb-cover-sub">{look.subtitle ?? occasion.subtitle}</div>;
+  const date = look.subtitle ?? occasion.subtitle;
+  const sub = <div className="bb-cover-sub">{date}</div>;
   const base: CSSProperties = { background: theme.page, color: theme.ink };
+  // the cover spec's text styles: words placed by the print's own layout (CoverWords.tsx)
+  const words = (kind: "minimal" | "text") => (
+    <CoverWords kind={kind} fontId={look.fontId} title={title} date={date} onTitle={editable ? onTitle : undefined} titleMax={TITLE_MAX} />
+  );
 
   if (coverStyle === "classic") {
+    // Minimal: the photo 8 x 6 in at (2, 1.25) in (upload.css), the words centred around 9.0 in
     return (
       <div className={"bb-cover bb-cover-classic" + lc} style={base}>
-        <Ph photo={photo} theme={theme} showLabel={false} placement={coverPlacement} slotAspect={1} />
-        {/* no dash under the title on a front cover (owner, 2026-11-30) */}
-        <div className="bb-cover-words">
-          {titleEl}
-          {sub}
-        </div>
+        <Ph photo={photo} theme={theme} showLabel={false} placement={coverPlacement} slotAspect={MINIMAL_PHOTO.w / MINIMAL_PHOTO.h} />
+        {words("minimal")}
       </div>
     );
   }
   if (coverStyle === "moment") {
-    // No words on purpose: the photo is the cover. The 0.5in border is 4.17% of a 12in book.
+    // No words on purpose: the photo is the cover, 11 x 11 in inside a 0.5 in border (4.17%); the words go on the spine.
     return (
       <div className={"bb-cover bb-cover-moment" + lc} style={base}>
         <Ph photo={photo} theme={theme} showLabel={false} placement={coverPlacement} slotAspect={1} />
@@ -821,12 +826,10 @@ export function CoverFace({
     );
   }
   if (coverStyle === "minimal") {
+    // Just text: the words centred around 5.6 in
     return (
       <div className={"bb-cover bb-cover-minimal" + lc} style={base}>
-        <div>
-          {titleEl}
-          {sub}
-        </div>
+        {words("text")}
       </div>
     );
   }

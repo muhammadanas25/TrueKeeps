@@ -59,8 +59,8 @@ export function PageRibbon({
   cover?: ReactNode;
   /** the back cover, shown last when given, standing alone like the front */
   back?: ReactNode;
-  /** the spine beside the cover: its colour and the title on it */
-  spine?: { bg: string; ink: string; font?: string };
+  /** the spine beside the cover: its colours and the words on it (CoverWords.tsx SpineWords) */
+  spine?: { bg: string; ink: string; words?: ReactNode };
   /** which stop is showing (0 = the cover when there is one) */
   index: number;
   onIndex: (i: number) => void;
@@ -190,7 +190,7 @@ export function PageRibbon({
               <div className="pr-spread pr-cover" style={{ marginRight: pages.length ? coverGap : 0 }}>
                 {spine ? (
                   <div className="pr-spine" style={{ width: spineW, height: ps, background: spine.bg, color: spine.ink }} aria-hidden="true">
-                    <span style={{ fontFamily: spine.font, fontSize: Math.max(8, spineW * 0.42) }}>{title}</span>
+                    {spine.words}
                   </div>
                 ) : null}
                 <div className="pr-page" style={pageStyle} aria-label="Front cover">

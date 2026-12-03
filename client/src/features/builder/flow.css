@@ -31,8 +31,8 @@
 .pr-page.left::after, .pr-page.right::after { content: ""; position: absolute; top: 0; bottom: 0; width: 7%; pointer-events: none; z-index: 5; }
 .pr-page.left::after { right: 0; background: linear-gradient(to left, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0)); }
 .pr-page.right::after { left: 0; background: linear-gradient(to right, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0)); }
-.pr-spine { flex: none; display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.28); }
-.pr-spine span { writing-mode: vertical-rl; white-space: nowrap; font-weight: 600; line-height: 1; overflow: hidden; text-overflow: ellipsis; max-height: 91.6%; /* reads top to bottom, as the step 4 spine and the printed book; 0.5 in clear at each end */ }
+/* the words on it are SpineWords (CoverWords.tsx): printed sizes and places, reading top to bottom, never cut */
+.pr-spine { flex: none; position: relative; overflow: hidden; box-shadow: inset -2px 0 3px rgba(0, 0, 0, 0.28); }
 .pr-nav { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 0 30px; }
 .pr-arrow { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--tk-indigo-200) !important; color: #fff !important; background: transparent; }
 .pr-arrow:disabled { opacity: 0.35; cursor: default; }

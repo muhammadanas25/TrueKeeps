@@ -202,6 +202,18 @@ export class LocalDiskMediaStore implements MediaStore {
   }
 }
 
+/**
+ * An attachment header that keeps a file name's spaces (the printer's names
+ * read "Ayesha Khan - 30 NOV 2026 - TK-301126-100.zip", docs/adr/032): a
+ * plain quoted name for old clients, with anything outside printable ASCII
+ * (and quotes, backslashes) replaced, plus the exact name in RFC 5987 form.
+ */
+export function contentDisposition(filename: string): string {
+  const plain = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const exact = encodeURIComponent(filename).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+  return `attachment; filename="${plain}"; filename*=UTF-8''${exact}`;
+}
+
 /* ── S3-compatible (Cloudflare R2 in prod) ──────────────────── */
 
 interface S3Config {
@@ -294,7 +306,7 @@ export class S3MediaStore implements MediaStore {
     const cmd = new GetObjectCommand({
       Bucket: this.cfg.bucket,
       Key: key,
-      ResponseContentDisposition: `attachment; filename="${filename.replace(/[^\w.-]/g, "_")}"`,
+      ResponseContentDisposition: contentDisposition(filename),
     });
     return getSignedUrl(this.client, cmd, { expiresIn: seconds });
   }

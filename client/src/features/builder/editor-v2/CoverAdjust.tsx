@@ -22,14 +22,12 @@ import { Crop, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { DEFAULT_FRAMING, type BuilderPhoto, type CoverStyleId, type Placement } from "../data";
 import { DPI_MIN, TILT_MAX, clampTilt, effectiveDpi, printQuality, tiltCover } from "../print";
 import { panFrame, panOverflow } from "../reframe";
+import { coverPhotoBox } from "@shared/cover-layout";
 
-/** Printed size of the cover photo, in inches (pdf.ts composeCover geometry). */
-export function coverPhotoInches(style: CoverStyleId): number | null {
-  // Minimal: a square in the top 61.8% of the 10.5 in live area, at 92%
-  if (style === "classic") return 10.5 * 0.618 * 0.92;
-  // Photo cover: the whole 12 in cover inside a 0.5 in border
-  if (style === "moment") return 11;
-  return null;
+/** Printed size of the cover photo, in inches (shared/cover-layout.ts: Minimal 8 x 6, Photo cover 11 x 11), or null. */
+export function coverPhotoInches(style: CoverStyleId): { w: number; h: number } | null {
+  const box = coverPhotoBox(style);
+  return box ? { w: box.w, h: box.h } : null;
 }
 
 /** The cover framing for this photo: the saved one when it was made for it, else untouched. */
@@ -38,9 +36,9 @@ export function coverFrameFor(frame: Placement | null | undefined, photoId: stri
 }
 
 /** Highest zoom that still prints at DPI_MIN or better (at least 1, at most 4). */
-function maxZoomFor(photo: BuilderPhoto, inches: number, tilt: number): number {
+function maxZoomFor(photo: BuilderPhoto, inches: { w: number; h: number }, tilt: number): number {
   if (!photo.w || !photo.h) return 2;
-  const dpi = effectiveDpi({ w: photo.w, h: photo.h }, { w: inches, h: inches }, tiltCover(tilt, 1));
+  const dpi = effectiveDpi({ w: photo.w, h: photo.h }, inches, tiltCover(tilt, inches.w / inches.h));
   return Math.max(1, Math.min(4, dpi / DPI_MIN));
 }
 
@@ -78,7 +76,7 @@ export function CoverDragLayer({ photo, frame, onFrame }: { photo: BuilderPhoto;
       frame.turn,
       panOverflow(d.box, photo, frame.turn, frame.zoom),
       tilt,
-      tiltCover(tilt, 1),
+      tiltCover(tilt, d.box.w / Math.max(1, d.box.h)),
     );
     onFrame(next);
   };
@@ -110,7 +108,7 @@ export function CoverAdjustBar({
 }: {
   photo: BuilderPhoto;
   frame: Placement;
-  inches: number;
+  inches: { w: number; h: number };
   mobile: boolean;
   onFrame: (patch: Partial<Placement>) => void;
   onReset: () => void;
@@ -120,7 +118,7 @@ export function CoverAdjustBar({
   const maxZ = maxZoomFor(photo, inches, tilt);
   const zoom = Math.min(maxZ, Math.max(1, frame.zoom));
   const pct = (zoom - 1) / Math.max(0.001, maxZ - 1);
-  const dpi = photo.w && photo.h ? effectiveDpi({ w: photo.w, h: photo.h }, { w: inches, h: inches }, zoom * tiltCover(tilt, 1)) : 0;
+  const dpi = photo.w && photo.h ? effectiveDpi({ w: photo.w, h: photo.h }, inches, zoom * tiltCover(tilt, inches.w / inches.h)) : 0;
   const quality = printQuality(dpi);
   return (
     <div className={"tke-cropbar" + (mobile ? " m" : "")}>

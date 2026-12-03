@@ -25,7 +25,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Info, X } from "lucide-react";
 import { BackCoverFace, CoverFace, Ph } from "../book";
-import { sheetsFor, spineWidthMm } from "@shared/spine";
+import { SpineWords } from "../CoverWords";
+import { sheetsFor, spineWidthIn } from "@shared/spine";
 import { bookPhotos, coverHasPhoto, coverPhotoIdFor, generatePages, occasionById, FEEL_CHOICES, isFeelChoice, LINE_MAX, TITLE_MAX, type CopyVoice } from "../data";
 import { CoverPhotoPicker, CoverPhotoRow } from "../CoverPhotoPicker";
 import { fontById, pickerFonts } from "../looks";
@@ -53,17 +54,16 @@ const lettersLeft = (n: number) => (n <= 0 ? "That's the most that fits." : `${n
  * arrive, growing to the finished book's (owner, 2026-11-30: "consistent for
  * large books, 15 16 sheets, and small albums, 5 6 sheets").
  *
- * The finished thickness is the printed spine's (shared/spine.ts: boards plus
- * sheets, 11 mm at 5 sheets, 22 mm at 16) on the 305 mm (12 in) cover, so a
- * full book's spine is twice a small one's, as it prints. Drawn 1.35x thicker
- * than life so the title on a 5-sheet spine stays readable on a phone. The
- * spine title is sized from this same thickness (upload.css .ck-spine span),
- * so it keeps the same proportion on every book, as the print does.
+ * The finished thickness is the printed spine's (shared/spine.ts: 0.5 in up
+ * to 10 sheets, 0.8 in from 11) on the 12 in cover. Drawn 1.35x thicker than
+ * life so the spine reads as a spine on a phone; the words on it are set at
+ * their printed size and place along the 12 in (SpineWords, cover-layout.ts),
+ * centred across whatever thickness is drawn.
  * With no uploads running in this tab (a draft opened again), the photos are
  * already in, so the book shows at its full thickness.
  */
 function bookThickness(pages: number, fraction: number): number {
-  const finished = (1.35 * spineWidthMm(sheetsFor(pages))) / 305;
+  const finished = (1.35 * spineWidthIn(sheetsFor(pages))) / 12;
   return 0.012 + (finished - 0.012) * fraction;
 }
 
@@ -371,8 +371,7 @@ export function ComposeScreen({
           <LiveBook
             cover={<CoverFace theme={theme} coverStyle={state.coverStyle} title={previewTitle} occasion={occ} photos={state.photos} />}
             back={<BackCoverFace theme={theme} coverStyle={state.coverStyle} />}
-            spine={previewTitle}
-            spineFont={fontById(state.fontId)}
+            spine={<SpineWords coverStyle={state.coverStyle} fontId={state.fontId} title={previewTitle} date={subtitle} sheets={sheetsFor(pageCount)} />}
             page={spineGround}
             ink={spineInk}
             thickness={bookThickness(pageCount, progress.total ? progress.inBook / progress.total : state.photos.length ? 1 : 0)}

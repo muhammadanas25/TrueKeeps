@@ -9,14 +9,16 @@
  *    undone live in the menu, away from the everyday buttons
  *  - "Next step" card first, under the number: a five-step progress bar
  *    (placed, paid, at printer, shipped, delivered) and the ONE button for the
- *    next move: Payment received (bank transfer), Send to printer, Mark
+ *    next move: Payment received (bank transfer), Mark sent to printer, Mark
  *    shipped (with courier and tracking right there), Mark delivered.
  *    Only the moves the order's rules allow (shared/orders.ts) are offered;
  *    "paid" is never set by hand except through Payment received
  *  - main column: the book and what was paid, the print files (only the
  *    printer's ZIP of JPEGs, the PDFs only for an old version without one;
- *    downloads named Customer_Name_TK-….zip), the customer messages, the
- *    timeline
+ *    downloads named "Customer Name - 02 DEC 2026 - TK-021226-104.zip"),
+ *    the customer messages, the timeline. The ZIP goes to the printer with
+ *    "Send ZIP" then "Send message" (SendToPrinter.tsx, docs/adr/032), then
+ *    "Mark sent to printer" moves the order on
  *  - side column: tags, the customer (Call / WhatsApp / Copy), where it
  *    ships (Copy / Maps, then courier and tracking), the affiliate
  */
@@ -27,6 +29,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle, Phone, RefreshCw } from "lucide-react";
 import { TRANSITIONS, STATUS_LABEL, type OrderStatus } from "@shared/orders";
 import { printFileName } from "@shared/order-number";
+import { printerMessage } from "@shared/printer-message";
+import { SendToPrinter } from "../SendToPrinter";
 import { cleanTags, STARTER_TAGS } from "@shared/order-tags";
 import { TCS_TRACKING } from "@shared/messages";
 import { adminFetch, useAdminQuery, type OrderDetail, type PrintJob, type StaffMe } from "../api";
@@ -227,6 +231,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
         <div className="main">
           <NextStep
             o={o}
+            buyer={buyer}
             job={job}
             busy={busy}
             courier={c}
@@ -401,6 +406,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
 /** The progress bar and the one button for what happens next. */
 function NextStep(p: {
   o: OrderDetail["order"];
+  buyer: string;
   job: PrintJob | undefined;
   busy: boolean;
   courier: string;
@@ -423,7 +429,7 @@ function NextStep(p: {
   const fileLine = !job
     ? "The print file starts within 10 minutes of payment."
     : job.state === "checked"
-      ? `The print file is checked${zip?.sheets ? `: ${zip.sheets} sheet${zip.sheets > 1 ? "s" : ""} and ${zip.coversTogether ? "both covers on one sheet" : "the two covers"}, ${zip.dpi ?? 300} dpi` : ""}.`
+      ? `The print file is checked${zip?.sheets ? `: ${zip.sheets} sheet${zip.sheets > 1 ? "s" : ""} and ${zip.coversTogether === false ? "the two covers" : "the Top and Back"}, ${zip.dpi ?? 300} dpi` : ""}. Send the ZIP, then the message, then mark it sent.`
       : job.state === "failed"
         ? "The print file failed. Rebuild it from More actions before sending."
         : "The print file is being built. This page refreshes by itself.";
@@ -455,14 +461,10 @@ function NextStep(p: {
     text = fileLine;
     body = (
       <div className="oc-row">
+        {zip && job ? <PrinterButtons o={o} buyer={p.buyer} version={job.version} onDownload={() => p.onDownload(job.version, "jpegs")} /> : null}
         <button className="oc-btn primary lg" disabled={busy || !o.livemode} title={!o.livemode ? "A test order must not be printed" : undefined} onClick={() => p.onMove("in_production", "Sent to the printer")}>
-          Send to printer
+          Mark sent to printer
         </button>
-        {zip && job ? (
-          <button className="oc-btn lg" onClick={() => p.onDownload(job.version, "jpegs")}>
-            <Download size={16} aria-hidden /> Download sheets (ZIP)
-          </button>
-        ) : null}
       </div>
     );
   } else if (status === "in_production") {
@@ -542,6 +544,21 @@ function NextStep(p: {
   );
 }
 
+/** "Send ZIP" and "Send message" for this order (SendToPrinter.tsx), with its file name and printer message. */
+function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
+  const order = { customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt };
+  return (
+    <SendToPrinter
+      orderId={o.id}
+      version={version}
+      fileName={printFileName({ ...order, kind: "jpegs", version, ext: ".zip" })}
+      message={printerMessage({ ...order, finish: o.finish })}
+      onDownload={onDownload}
+      size={size}
+    />
+  );
+}
+
 /** The print files of the latest version, downloads named for the customer. */
 function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderDetail["order"]; buyer: string; jobs: PrintJob[]; busy: boolean; onRebuild: () => void; onDownload: (v: number, k: string) => void }) {
   const job = jobs[0];
@@ -578,12 +595,12 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
             <div key={f.kind} className="oc-row" style={{ padding: 12, border: "1px solid #DEE2E1", borderRadius: 10 }}>
               <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                 <b style={{ color: "#2A1E5C", overflowWrap: "anywhere" }}>
-                  {printFileName({ customer: buyer, orderNumber: o.orderNumber, kind: f.kind, version: job.version, ext: f.key.slice(f.key.lastIndexOf(".")) })}
+                  {printFileName({ customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt, kind: f.kind, version: job.version, ext: f.key.slice(f.key.lastIndexOf(".")) })}
                 </b>
                 <div className="oc-small">
                   {f.kind === "jpegs"
                     ? f.sheets
-                      ? `Sheets for the printer: ${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether ? "1 cover sheet (back, spine, front)" : "front cover, spine and back cover"} · ${f.dpi ?? 300} dpi`
+                      ? `Sheets for the printer: ${f.sheets} sheet${f.sheets > 1 ? "s" : ""} (two pages side by side) + ${f.coversTogether === false ? "front cover, spine and back cover" : "Top and Back (back, spine, front)"} · ${f.dpi ?? 300} dpi`
                       : `${f.pages} JPEGs: front cover, every page by sheet, back cover · 300 dpi (made before sheets)`
                     : f.kind === "cover"
                       ? `${f.pages} page${f.pages > 1 ? "s" : ""}${f.pages > 1 ? ": front, back" : ""}`
@@ -594,9 +611,12 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
                   sha256 {f.sha256.slice(0, 12)}…{f.sha256.slice(-6)}
                 </div>
               </div>
-              <button className="oc-btn sm" onClick={() => onDownload(job.version, f.kind)}>
-                <Download size={14} aria-hidden /> Download
-              </button>
+              <div className="oc-row">
+                {f.kind === "jpegs" ? <PrinterButtons o={o} buyer={buyer} version={job.version} onDownload={() => onDownload(job.version, f.kind)} size="sm" /> : null}
+                <button className="oc-btn sm" onClick={() => onDownload(job.version, f.kind)}>
+                  <Download size={14} aria-hidden /> Download
+                </button>
+              </div>
             </div>
           ))}
           {job.lowDpiCount ? <p className="oc-note warn">{job.lowDpiCount} photo(s) print below 200 DPI and may look soft. Consider asking the customer for a sharper copy.</p> : null}
