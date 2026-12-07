@@ -31,10 +31,15 @@
  *      With a tilt it's resized `tiltCover` times larger, rotated, and the
  *      slot-sized centre is kept, which is what the tilt wrapper shows.
  *
- * Output DPI is 300, or the photo's own effective resolution if that's lower:
- * enlarging past what the original holds adds no detail, and the printer
- * should see the honest figure. Every file records its DPI, so its physical
- * size is right whatever its pixel size.
+ * Output is always the full 300 DPI. When the photo holds fewer pixels than
+ * that, the cut is enlarged here, with Lanczos. That adds no detail, but it is
+ * the best enlargement available, and it means nothing later in the chain has
+ * to enlarge. Before, files kept the photo's own lower resolution, and pdf.js
+ * enlarged them when it drew the printer's sheets. pdf.js turns smoothing off
+ * for any image it enlarges by more than 1.33x, so photos under ~225 DPI
+ * printed as visible square blocks (order TK-041226-100, 2026-12-07, ADR 033).
+ * The honest figure, what the photo itself supplies, is still returned as
+ * `dpi`, so the low-resolution warnings stay true.
  *
  * Covers carry no framing (the cover shows the first photo centred), so the
  * manifest points at the original for the cover rather than rendering it.
@@ -60,10 +65,14 @@ export interface Framing {
 }
 
 export interface RenderedSlot {
+  /** the cut, always at `fileDpi` */
   jpeg: Buffer;
   width: number;
   height: number;
+  /** what the photo itself supplies in this slot, capped at `fileDpi`: for the low-resolution warnings */
   dpi: number;
+  /** the file's own resolution: the print DPI, whatever the photo held */
+  fileDpi: number;
 }
 
 const clamp01 = (v: number) => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5);
@@ -118,11 +127,12 @@ export async function renderSlot(original: Buffer, slot: { w: number; h: number 
   const H = turned.info.height;
   const raw = { raw: { width: W, height: H, channels: turned.info.channels as 3 } };
 
-  // Output resolution: what the photo can honestly supply, capped at 300 DPI.
+  // What the photo can honestly supply here, for the warnings; the file itself
+  // is always cut at the full print DPI (see the header).
   const nativeDpi = Math.min(W / slot.w, H / slot.h) / (zoom * cover);
   const dpi = Math.max(1, Math.min(maxDpi, Math.floor(nativeDpi)));
-  const outW = Math.max(1, Math.round(slot.w * dpi));
-  const outH = Math.max(1, Math.round(slot.h * dpi));
+  const outW = Math.max(1, Math.round(slot.w * maxDpi));
+  const outH = Math.max(1, Math.round(slot.h * maxDpi));
 
   // b. the visible rectangle, in photo pixels
   const { fx, fy } = turnFocus(clamp01(framing.fx), clamp01(framing.fy), turn);
@@ -132,7 +142,7 @@ export async function renderSlot(original: Buffer, slot: { w: number; h: number 
   const width = Math.max(1, Math.min(W - left, Math.round(r.width)));
   const height = Math.max(1, Math.min(H - top, Math.round(r.height)));
 
-  // c. cut and resize; with a tilt, enlarge by the cover factor first
+  // c. cut and resize (Lanczos, up or down); with a tilt, enlarge by the cover factor first
   const bigW = Math.round(outW * cover);
   const bigH = Math.round(outH * cover);
   let framed = await sharp(turned.data, raw)
@@ -158,10 +168,10 @@ export async function renderSlot(original: Buffer, slot: { w: number; h: number 
   }
 
   const jpeg = await sharp(framed.data, { raw: { width: framed.info.width, height: framed.info.height, channels: framed.info.channels as 3 } })
-    .withMetadata({ density: dpi })
+    .withMetadata({ density: maxDpi })
     .jpeg({ quality: 95, chromaSubsampling: "4:4:4", mozjpeg: true })
     .toBuffer();
-  return { jpeg, width: framed.info.width, height: framed.info.height, dpi };
+  return { jpeg, width: framed.info.width, height: framed.info.height, dpi, fileDpi: maxDpi };
 }
 
 /* ── The order job ───────────────────────────────────────────── */
@@ -181,8 +191,10 @@ export interface PrintManifestItem {
   slot: number;
   photoId: string;
   key: string;
+  /** the file's pixel size: always the slot at PRINT_DPI (300) */
   widthPx: number;
   heightPx: number;
+  /** what the photo itself supplies in this slot, capped at 300: the low-resolution warnings read this */
   dpi: number;
   framing: Framing;
 }

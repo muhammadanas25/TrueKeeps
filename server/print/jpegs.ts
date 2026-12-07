@@ -143,11 +143,29 @@ sharp.cache(false);
 
 /** Rows rendered at a time: a 7,756 px wide strip of 512 rows is 16 MB of RGBA. */
 const STRIP_ROWS = 512;
+/** devicePixelRatio for pdf.js: smoothing stays on for any enlargement below 85x (see renderer()). */
+const SMOOTH_ALWAYS = 64;
 const PT = 72;
 const MM = 72 / 25.4;
 
-/** pdf.js and the canvas, loaded only when a print job runs. */
+/**
+ * pdf.js and the canvas, loaded only when a print job runs.
+ *
+ * Smoothing: pdf.js decides per image whether to smooth when it draws it
+ * (`getImageSmoothingEnabled`). Unless the PDF marks the image /Interpolate,
+ * which pdfkit doesn't, it turns smoothing OFF for any image it enlarges by
+ * more than devicePixelRatio x 96/72, and that ratio is 1 in Node. Without
+ * smoothing, an enlarged photo becomes square blocks of repeated pixels.
+ * Order TK-041226-100's full-page photo printed that way (2026-12-07,
+ * ADR 033). A huge devicePixelRatio makes pdf.js smooth every enlargement.
+ * pdf.js reads it nowhere else we use (only its text layer, for browsers),
+ * and nothing else in this server reads it. Each strip's canvas is also set
+ * to high-quality smoothing, so the enlargement is cubic, not bilinear.
+ * Photos are cut at 300 DPI (render.ts), so at the 300 dpi default nothing is
+ * enlarged at all; this matters for the 640 dpi setting and as a backstop.
+ */
 async function renderer() {
+  (globalThis as { devicePixelRatio?: number }).devicePixelRatio = SMOOTH_ALWAYS;
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const { createCanvas } = await import("@napi-rs/canvas");
   // the standard PDF fonts (Times, Helvetica) the pages use, shipped inside pdfjs-dist
@@ -197,6 +215,7 @@ async function renderInto(r: Renderer, page: PdfPage, dpi: number, t: Target, or
   // when the garbage collector gets round to them, so new ones pile up
   const canvas = r.createCanvas(w, STRIP_ROWS);
   const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high"; // pdf.js never sets it; save/restore keep it
   for (let y0 = 0; y0 < t.height; y0 += STRIP_ROWS) {
     const h = Math.min(STRIP_ROWS, t.height - y0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
