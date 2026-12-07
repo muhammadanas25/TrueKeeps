@@ -15,6 +15,9 @@
  *    for orders shipped in the last 14 days, review requests 3–14 days after
  *    delivery
  *  - confirmWhatsappUrl: the one-tap link in the staff "new order" email
+ *  - customerEmailFor: the automatic customer emails (bank details at
+ *    checkout, order confirmed, shipped) in the same saved words, so an edit
+ *    in the editor changes the next email that goes out
  *
  * Links are built on the server so the order page, the Overview and the
  * email all send exactly the same words.
@@ -36,10 +39,11 @@ import {
   type MessageKey,
   type MessageTemplates,
 } from "@shared/messages";
-import { BANK_DETAILS, BANK_TRANSFER_PROVIDER, SUPPORT_WHATSAPP } from "@shared/payments";
+import { BANK_DETAILS, BANK_TRANSFER_PROVIDER, SUPPORT_WHATSAPP, whatsappLink } from "@shared/payments";
 import { formatPKR } from "@shared/pricing";
 import { storage } from "../storage";
 import { config } from "../config";
+import { ownerWordsEmail } from "../email/templates";
 import type { OpsDb } from "../ops/db";
 
 export const TEMPLATES_SETTING = "customer_messages";
@@ -186,4 +190,32 @@ export async function messagesToSend(db: OpsDb, now = new Date()): Promise<ToSen
 /** The staff "new order" email's one-tap link: WhatsApp to the customer with the confirmation typed in. */
 export async function confirmWhatsappUrl(o: Order): Promise<string | null> {
   return buildMessage("confirm", o, await getTemplates()).whatsappUrl;
+}
+
+/** The messages that are also emailed automatically, and when. */
+export type AutoEmailKey = Extract<MessageKey, "bank" | "confirm" | "shipped">;
+
+/**
+ * The customer's automatic email for an order, in the owner's saved words
+ * (read fresh on every send, so a saved edit applies to the next email).
+ * Bank details go out at checkout, "confirmed" when the order is paid,
+ * "shipped" when it is marked shipped.
+ *
+ * The email goes to the person who placed the order, so [Name] is their
+ * first name (contactName), not a gift recipient's on the delivery address.
+ */
+export async function customerEmailFor(key: AutoEmailKey, o: Order) {
+  const t = await getTemplates();
+  const addr = o.shippingAddress as { fullName?: string } | null;
+  const v = { ...varsOf(o), name: firstNameOf(o.contactName ?? addr?.fullName) };
+  const orderPage = { href: v.orderUrl, label: "See your order" };
+  return ownerWordsEmail({
+    subject: fillMessage(t[key].subject, v),
+    text: fillMessage(t[key].body, v),
+    reference: `Order ${o.orderNumber}`,
+    // the bank email's job is the screenshot, so WhatsApp is the button
+    button: key === "bank" ? { href: whatsappLink(`Payment for order ${o.orderNumber}`), label: "Send the screenshot on WhatsApp" } : orderPage,
+    link: key === "bank" ? orderPage : undefined,
+    testMode: !o.livemode,
+  });
 }

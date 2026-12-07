@@ -56,3 +56,29 @@ notes.
   link. Tapping counts as sent, with Undo, which matches how the team works.
 - **Store sends in `order_events`:** the customer sees that table, so a
   separate table keeps it private.
+
+## Update, 2026-12-07: the automatic emails use the same words
+
+The owner reported that editing the messages didn't change the emails. The
+emails that go out by themselves had their own fixed wording in code
+(`bankTransferEmail`, `orderConfirmedEmail`, the shipped email in
+`server/notify/templates.ts`), so the editor only changed the hand-sent
+WhatsApp, Copy and Email buttons.
+
+Now `customerEmailFor` (server/notify/manual.ts) builds three of them from
+the saved words, read fresh on every send:
+
+- bank details at checkout → "Bank transfer pending" (button: send the
+  screenshot on WhatsApp)
+- order paid → "Order confirmed"
+- marked shipped → "Shipped"
+
+`ownerWordsEmail` (server/email/templates.ts) lays the plain text out in the
+usual email frame: a short first line ("Hey Usman!") becomes the heading,
+blank lines make paragraphs, web addresses become links, everything escaped.
+[Name] in an email is the buyer's first name, since the email goes to them,
+not a gift recipient's. Test orders keep the "Test order" note.
+
+Still fixed in code: the "delivered" and "cancelled" emails (no editable
+message for them yet). The review message stays hand-sent 3 days after
+delivery.

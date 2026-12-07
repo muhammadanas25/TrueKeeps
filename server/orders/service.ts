@@ -52,15 +52,12 @@ import { log } from "../logger";
 import { register, schedule } from "../jobs";
 import { paymentProvider } from "../payments";
 import { emailProvider } from "../email";
-import { bankTransferEmail } from "../email/templates";
+import { customerEmailFor } from "../notify/manual";
 import {
-  BANK_DETAILS,
   BANK_TRANSFER_PROVIDER,
   BANK_TRANSFER_WINDOW_DAYS,
   DEFAULT_PAYMENT_SETTINGS,
-  SUPPORT_WHATSAPP,
   paymentSettingsSchema,
-  whatsappLink,
   type PaymentSettings,
 } from "@shared/payments";
 
@@ -391,18 +388,10 @@ export async function markBankTransferPaid(orderId: string, adminId: string, ref
   return paid;
 }
 
+/** The bank details email at checkout, in the owner's "bank transfer pending" words (docs/adr/025). */
 async function sendBankTransferInstructions(order: Order) {
   try {
-    const tpl = bankTransferEmail({
-      orderNumber: order.orderNumber,
-      title: order.title,
-      totalMinor: order.totalMinor,
-      orderUrl: `${config.appUrl}/orders/${order.id}`,
-      bank: BANK_DETAILS,
-      whatsappDisplay: SUPPORT_WHATSAPP.display,
-      whatsappUrl: whatsappLink(`Payment for order ${order.orderNumber}`),
-      holdDays: BANK_TRANSFER_WINDOW_DAYS,
-    });
+    const tpl = await customerEmailFor("bank", order);
     await emailProvider.send({ to: order.contactEmail, ...tpl, idempotencyKey: `order-bank-${order.id}` });
   } catch (err) {
     log.error({ err, orderId: order.id }, "[orders] bank transfer email failed");

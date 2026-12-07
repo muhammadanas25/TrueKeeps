@@ -76,11 +76,6 @@ function factTable(rows: Array<[string, string]>): string {
   return `<tr><td style="padding:6px 0 10px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid ${BRAND.line};border-radius:10px;padding:2px 14px">${tr}</table></td></tr>`;
 }
 
-/** A small numbered heading inside an email ("1. Transfer Rs 5,690"). */
-function stepHead(text: string): string {
-  return `<tr><td style="font-size:16px;line-height:24px;font-weight:800;color:${BRAND.indigo};padding:14px 0 4px">${text}</td></tr>`;
-}
-
 /** The delivery promise, the same everywhere (shipping policy). */
 const DELIVERY_LINE = "Most books reach you in 4 to 7 working days after your payment is confirmed.";
 
@@ -146,49 +141,58 @@ export function orderConfirmedEmail(params: {
 }
 
 /**
- * "Your order is received, make the payment to confirm it": a bank transfer
- * order's instructions, so the customer has them after closing the page.
+ * An email in the owner's own words (Admin › Notifications › Customer
+ * messages, docs/adr/025), already filled in for one order.
+ *
+ * Approach: the message is plain text written for WhatsApp, so it is laid
+ * out the way it reads there. A short first line ("Hey Sara!") becomes the
+ * heading, blank lines start new paragraphs, single line breaks stay (the
+ * bank details are one line each), and web addresses become links.
+ * Everything is escaped first, so whatever the owner types can never become
+ * markup. One button closes the email (the customer's order page, or
+ * WhatsApp for the bank transfer screenshot).
  */
-export function bankTransferEmail(params: {
-  orderNumber: string;
-  title: string;
-  totalMinor: number;
-  orderUrl: string;
-  bank: { bankName: string; accountTitle: string; accountNumber: string; iban: string };
-  whatsappDisplay: string;
-  whatsappUrl: string;
-  holdDays: number;
+export function ownerWordsEmail(params: {
+  subject: string;
+  text: string;
+  /** "Order TK-301126-100", top right of the band */
+  reference: string;
+  button?: { href: string; label: string };
+  /** a quieter text link under the button */
+  link?: { href: string; label: string };
+  /** sandbox payment: say so plainly so nobody expects a book */
+  testMode?: boolean;
 }) {
-  const { orderNumber, title, totalMinor, orderUrl, bank, whatsappDisplay, whatsappUrl, holdDays } = params;
-  const total = formatPKR(totalMinor);
-  const rows: Array<[string, string]> = [
-    ["Bank", bank.bankName],
-    ["Account title", bank.accountTitle],
-    ["Account number", bank.accountNumber],
-    ["IBAN", bank.iban],
-    ["Amount", total],
-    ["Reference", orderNumber],
-  ];
+  const { subject, text, reference, button: btn, link, testMode } = params;
+  const paras = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const first = paras[0] ?? "";
+  const headingFromText = first.length <= 60 && !first.includes("\n");
+  const heading = headingFromText ? first : subject;
+  const rest = headingFromText ? paras.slice(1) : paras;
+  const linkify = (escaped: string) => escaped.replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:${BRAND.indigo}">${u}</a>`);
+  const testNote = testMode
+    ? para(`<b style="color:${BRAND.roseText}">Test order.</b> This was paid in Safepay's sandbox, so no money moved and nothing will be printed.`)
+    : "";
+  const html = emailFrame(
+    escapeHtml(heading),
+    testNote +
+      rest.map((p) => para(linkify(escapeHtml(p)).replace(/\n/g, "<br>"))).join("") +
+      (btn ? button(escapeHtml(btn.href), escapeHtml(btn.label)) : "") +
+      (link ? para(`<a href="${escapeHtml(link.href)}" style="color:${BRAND.indigo}">${escapeHtml(link.label)}</a>`) : ""),
+    { reference, preheader: (rest[0] ?? "").replace(/\s+/g, " ").slice(0, 120) },
+  );
   return {
-    subject: `Order ${orderNumber}: one step left`,
-    html: shell(
-      "One step left: pay to confirm your book",
-      para(`We start printing <b>${escapeHtml(title)}</b> as soon as your payment is in.`) +
-        stepHead(`1. Transfer ${total}`) +
-        factTable(rows.filter(([k]) => k !== "Amount").map(([k, v]) => [k === "Reference" ? "Put in the reference" : k, v] as [string, string])) +
-        stepHead("2. Send us the screenshot") +
-        para(`On WhatsApp at <b>${whatsappDisplay}</b>, with your order number ${orderNumber}.`) +
-        button(whatsappUrl, "Send on WhatsApp") +
-        para(`We confirm it within working hours and print right after. ${DELIVERY_LINE} We hold your order for ${holdDays} days.`) +
-        para(`<a href="${orderUrl}" style="color:${BRAND.indigo}">See your order</a>`),
-      { reference: `Order ${orderNumber}`, preheader: `Transfer ${total} to confirm your book.` },
-    ),
+    subject: `${testMode ? "[TEST] " : ""}${subject}`,
+    html,
     text:
-      `One step left: pay to confirm your book.\n\n` +
-      `1. Transfer ${total}:\n` +
-      rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
-      `\n\n2. Send the payment screenshot on WhatsApp to ${whatsappDisplay} with your order number ${orderNumber}.\n` +
-      `We confirm it within working hours and print right after. ${DELIVERY_LINE} We hold your order for ${holdDays} days.\n\nSee your order: ${orderUrl}`,
+      (testMode ? "TEST ORDER: paid in Safepay's sandbox, so nothing will be printed.\n\n" : "") +
+      paras.join("\n\n") +
+      (btn ? `\n\n${btn.label}: ${btn.href}` : "") +
+      (link ? `\n${link.label}: ${link.href}` : ""),
   };
 }
 

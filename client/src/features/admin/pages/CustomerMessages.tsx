@@ -69,7 +69,7 @@ export function CustomerMessages() {
       const r = await adminFetch<{ templates: MessageTemplates }>("/api/admin/ops/messages/templates", { method: "PUT", body: draft });
       setDraft(r.templates);
       await qc.invalidateQueries({ queryKey: ["msg-templates"] });
-      setMsg({ ok: true, text: "Saved. Every order's messages now use these words." });
+      setMsg({ ok: true, text: "Saved. Every order's messages and the next emails use these words." });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -80,8 +80,8 @@ export function CustomerMessages() {
   return (
     <>
       <p className="oc-sub">
-        Your words for the messages customers get: a reminder when a bank transfer is waiting, then order confirmed, shipped and a review request. Words in square brackets are filled in from the order. Every order's page and the Overview use these; when the WhatsApp API
-        is connected, the same words can be sent automatically.
+        Your words for the messages customers get: a reminder when a bank transfer is waiting, then order confirmed, shipped and a review request. Words in square brackets are filled in from the order. Every order's page and the Overview use these, and so do the emails
+        that go out by themselves (bank details at checkout, order confirmed, shipped). When the WhatsApp API is connected, the same words can be sent automatically.
       </p>
       <div className="oc-row">
         {MESSAGE_KEYS.map((k) => (

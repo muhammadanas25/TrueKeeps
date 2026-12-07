@@ -27,7 +27,7 @@ import { emailProvider } from "../email";
 import { enqueue, register } from "../jobs";
 import { opsDb } from "../ops/db";
 import { getRule } from "./rules";
-import { confirmWhatsappUrl } from "./manual";
+import { confirmWhatsappUrl, customerEmailFor, type AutoEmailKey } from "./manual";
 import { renderEmail, whatsappParams, type Audience, type EmailBody, type Vars } from "./templates";
 import { toWhatsappNumber, whatsapp } from "./whatsapp";
 
@@ -37,6 +37,8 @@ export interface NotifyInput {
   orderId?: string | null;
   vars: Vars;
   customer?: { email?: string | null; phone?: string | null } | null;
+  /** the customer's email when it is already built (the owner's own words); else renderEmail's */
+  customerEmail?: EmailBody | null;
 }
 
 type EmailPayload = { kind: "email"; email: EmailBody; idempotencyKey?: string };
@@ -75,11 +77,16 @@ export async function notifyOrder(event: NotifyEvent, order: Order, extra: Vars 
   if (event === "order_paid" && extra.waConfirm === undefined) {
     extra = { ...extra, waConfirm: await confirmWhatsappUrl(order).catch(() => null) };
   }
+  // "confirmed" and "shipped" go out in the owner's words from Admin ›
+  // Notifications › Customer messages (docs/adr/025), read fresh each time
+  const own: AutoEmailKey | null = event === "order_paid" ? "confirm" : event === "order_shipped" ? "shipped" : null;
+  const customerEmail = own ? await customerEmailFor(own, order).catch(() => null) : null;
   return notifyEvent(event, {
     key: order.id,
     orderId: order.id,
     vars: { ...orderVars(order), ...extra },
     customer: { email: order.contactEmail, phone: order.contactPhone },
+    customerEmail,
   });
 }
 
@@ -107,7 +114,7 @@ export async function notifyEvent(event: NotifyEvent, input: NotifyInput): Promi
     }
     const customer = input.customer;
     if (customer?.email && rule.customerEmail) {
-      const email = renderEmail(event, "customer", input.vars);
+      const email = input.customerEmail ?? renderEmail(event, "customer", input.vars);
       // keep the confirmation's old provider key so a deploy mid-send can't double it
       if (email) add("customer", "email", customer.email, { kind: "email", email, idempotencyKey: event === "order_paid" ? `order-confirmed-${input.key}` : undefined });
     }
