@@ -69,3 +69,7 @@ With the production build and a copy of the dev database:
   pages' "[WhatsApp number]" placeholder is filled with it (POLICY_FILLS),
   now that the owner has confirmed a number. [email] stays until an inbox
   is confirmed.
+- **Trust bar.** The trust bar's "Questions? WhatsApp us" keeps the
+  designer's white question-mark bubble (owner, 2026-12-10, after seeing
+  the logo there). Every other WhatsApp link or button shows the full
+  WhatsApp logo.
