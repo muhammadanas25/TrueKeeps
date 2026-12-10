@@ -28,6 +28,7 @@ import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ArrowRight, Baby, Cake, Check, Heart, Instagram, Plane } from "lucide-react";
 import { TKLogo } from "./primitives";
+import { MobileMenu } from "./MobileMenu";
 import { BOOK_IMAGES } from "./book-images";
 import heroSm from "./assets/hero-1280.webp";
 import heroLg from "./assets/hero-2400.webp";
@@ -82,12 +83,16 @@ export function Nav() {
           <a href="/#book">The album</a>
           <a href="/#occasions">Occasions</a>
           <Link href="/photo-books">Prices</Link>
+          {/* owner, 2026-12-04 (canvas "Truekeeps: Phone menu") */}
+          <Link href="/review">Reviews</Link>
         </div>
         <div className="lp-nav-cta">
           <AccountMenu signInClassName="lp-nav-signin" />
           <Link href={BUILDER_PATH} className="lp-btn lp-btn-main lp-btn-sm">
             Start my album
           </Link>
+          {/* the side drawer, where the links above are hidden (940 px and under) */}
+          <MobileMenu startHref={BUILDER_PATH} />
         </div>
       </div>
     </nav>
