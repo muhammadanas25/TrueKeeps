@@ -39,7 +39,7 @@ import { day, lookOf, money, printTone, waLink, when } from "../format";
 import { ErrorNote, Loading, Pill, StatusPill, TagChip } from "../parts";
 import { MessagesCard } from "../Messages";
 import { PhotoRequestCard } from "../PhotoRequestCard";
-import { isEditableStatus, isOpen } from "@shared/photo-request";
+import { isEditableStatus, isOpen, PHOTO_STATE_LABEL, type PhotoRequestState } from "@shared/photo-request";
 
 const STEPS = ["Placed", "Paid", "At printer", "Shipped", "Delivered"] as const;
 const STEP_OF: Partial<Record<OrderStatus, number>> = { pending_payment: 0, expired: 0, paid: 1, in_production: 2, shipped: 3, delivered: 4 };
@@ -83,6 +83,9 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const job = printJobs[0];
   // asked for sharper photos and not answered yet: the order can't print (ADR 038)
   const waitingPhotos = Boolean(q.data.photos?.request && isOpen(q.data.photos.request.state));
+  // what the hold is waiting for, and the way out, for the print file's buttons
+  const asIs = () => void act(() => adminFetch(`/api/admin/ops/orders/${o.id}/photos/as-is`, { method: "POST", body: {} }), "Stopped waiting. The order can print as it is.");
+  const photoHold = { label: PHOTO_STATE_LABEL[(q.data.photos?.request?.state ?? "waiting") as PhotoRequestState] ?? "Waiting for photos", asIs };
   const buyer = o.contactName ?? a.fullName;
   const addressText = [a.fullName, a.line1, a.line2, `${a.city}, ${a.province}${a.postalCode ? " " + a.postalCode : ""}`, a.phone, a.altPhone ? `Other number: ${a.altPhone}` : ""]
     .filter(Boolean)
@@ -179,6 +182,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   return (
     <BlurrySpots.Provider value={q.data.printCheck?.blurry.length ?? 0}>
     <WaitingPhotos.Provider value={waitingPhotos}>
+    <PhotoHold.Provider value={waitingPhotos ? photoHold : null}>
       <div className="oc-ohead">
         <Link href="/orders" className="oc-iconbtn" aria-label="Back to orders">
           <ArrowLeft size={18} aria-hidden />
@@ -280,7 +284,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           orderId={o.id}
           photos={q.data.photos}
           busy={busy}
-          onAsIs={() => void act(() => adminFetch(`/api/admin/ops/orders/${o.id}/photos/as-is`, { method: "POST", body: {} }), "Stopped waiting. The order can print as it is.")}
+          onAsIs={asIs}
           onSay={(tone, text) => setMsg({ tone, text })}
         />
       ) : null}
@@ -464,6 +468,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           {q.data.affiliate ? <AffiliateCard orderId={o.id} info={q.data.affiliate} onChanged={() => void qc.invalidateQueries({ queryKey: ["order", o.id] })} /> : null}
         </div>
       </div>
+    </PhotoHold.Provider>
     </WaitingPhotos.Provider>
     </BlurrySpots.Provider>
   );
@@ -471,6 +476,13 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
 
 /** The order waits for the customer's sharper photos: no "Send ZIP" anywhere (ADR 038). */
 const WaitingPhotos = createContext(false);
+
+/**
+ * While the order waits (WaitingPhotos): what for, in staff words, and "Print
+ * as is" (owner, 2026-12-11: after a rebuild the printer buttons seemed to
+ * disappear; they are held, and now say so and offer the way out).
+ */
+const PhotoHold = createContext<{ label: string; asIs: () => void } | null>(null);
 
 /** How many spots of this order will print blurry: "Send ZIP" asks once when there are any. */
 const BlurrySpots = createContext(0);
@@ -739,7 +751,23 @@ function NextStep(p: {
 function PrinterButtons({ o, buyer, template, sheets, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; template: string; sheets?: number; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
   const order = { customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt };
   const blurry = useContext(BlurrySpots);
-  if (useContext(WaitingPhotos)) return <span className="oc-small">Waiting for photos: nothing to send yet.</span>;
+  const hold = useContext(PhotoHold);
+  if (useContext(WaitingPhotos)) {
+    return (
+      <span className="oc-row" style={{ gap: 8, alignItems: "center" }}>
+        <span className="oc-small">On hold: {hold?.label.toLowerCase() ?? "waiting for photos"} (see Photos above). Nothing goes to the printer until then.</span>
+        {hold ? (
+          <button
+            type="button"
+            className="oc-btn sm"
+            onClick={() => window.confirm("Stop waiting and print with the photos as they are? This is noted on the order.") && hold.asIs()}
+          >
+            Print as is…
+          </button>
+        ) : null}
+      </span>
+    );
+  }
   return (
     <SendToPrinter
       orderId={o.id}
