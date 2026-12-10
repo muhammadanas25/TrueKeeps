@@ -4,6 +4,7 @@
  *
  * Staff (behind the /api/admin gate in routes.ts):
  *   POST   /api/admin/ops/orders/:id/photos/ask      ask; the order waits
+ *   POST   /api/admin/ops/orders/:id/photos/edit     staff edit without asking first (no message)
  *   POST   /api/admin/ops/orders/:id/photos/draft    the book to edit (made once)
  *   PUT    /api/admin/ops/orders/:id/photos/draft    save the edited book
  *   DELETE /api/admin/ops/orders/:id/photos/draft    throw it away
@@ -51,6 +52,7 @@ import {
   saveDraft,
   sendForApproval,
   sendReplies,
+  startStaffEdit,
 } from "../photo-requests";
 
 export const photoRequestsRouter = Router();
@@ -85,6 +87,18 @@ photoRequestsRouter.post(
     if (!o) return;
     const r = await askForPhotos(o, who(req));
     void audit(req, "order.photos.ask", { type: "order", id: o.id }, { spots: (r.spots as PhotoSpot[]).length });
+    return { ok: true };
+  }),
+);
+
+photoRequestsRouter.post(
+  "/api/admin/ops/orders/:id/photos/edit",
+  writeLimiter,
+  step(async (req, res) => {
+    const o = await orderOr404(req, res);
+    if (!o) return;
+    await startStaffEdit(o, who(req));
+    void audit(req, "order.photos.edit", { type: "order", id: o.id });
     return { ok: true };
   }),
 );

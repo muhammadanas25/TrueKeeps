@@ -43,6 +43,13 @@ export type PhotoRequestState = (typeof PHOTO_REQUEST_STATES)[number];
 export const OPEN_STATES: readonly PhotoRequestState[] = ["waiting", "received", "review"];
 export const isOpen = (state: string): boolean => (OPEN_STATES as readonly string[]).includes(state);
 
+/**
+ * Orders staff may open in the editor or ask about: paid, and printed or
+ * delivered too, for a reprint (owner, 2026-12-11, order TK-041226-100).
+ */
+export const EDITABLE_STATUSES = ["paid", "in_production", "shipped", "delivered"] as const;
+export const isEditableStatus = (status: string): boolean => (EDITABLE_STATUSES as readonly string[]).includes(status);
+
 /** Days after asking when the automatic reminders go out (owner, 2026-12-10: "message automatically"). */
 export const REMIND_AFTER_DAYS = [2, 4] as const;
 

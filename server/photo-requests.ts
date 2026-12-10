@@ -30,7 +30,7 @@ import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { orderRevisions, orders, photoRequests, type Order, type PhotoRequest } from "@shared/schema";
 import { builderDocumentSchema, type BuilderDocument } from "@shared/document";
 import { DELIVERY_PROMISE_DAYS } from "@shared/ops";
-import { OPEN_STATES, REMIND_AFTER_DAYS, isKept, isOpen, spotKey, type PhotoRequestState, type PhotoSpot, type SpotReplies } from "@shared/photo-request";
+import { OPEN_STATES, REMIND_AFTER_DAYS, isEditableStatus, isKept, isOpen, spotKey, type PhotoRequestState, type PhotoSpot, type SpotReplies } from "@shared/photo-request";
 import type { BookPage, BuilderPhoto } from "../client/src/features/builder/data";
 import { blurrySpots } from "../client/src/features/builder/print";
 import { opsDb, requireOpsDb } from "./ops/db";
@@ -157,9 +157,9 @@ export class PhotoFlowError extends Error {
 
 /* ── staff ─────────────────────────────────────────────────────── */
 
-/** Staff: ask for sharper photos. Only for a paid order not yet at the printer, with blurry spots, and no open request. */
+/** Staff: ask for sharper photos. For a paid (or printed, for a reprint) order with blurry spots and no open request. */
 export async function askForPhotos(o: Order, by: string): Promise<PhotoRequest> {
-  if (o.status !== "paid") throw new PhotoFlowError("Only a paid order that hasn't gone to the printer can wait for photos");
+  if (!isEditableStatus(o.status)) throw new PhotoFlowError("Only a paid order can be asked about");
   if (await openRequest(o.id)) throw new PhotoFlowError("This order is already waiting for photos");
   const spots = blurrySpotsOf(o.documentSnapshot as BuilderDocument);
   if (!spots.length) throw new PhotoFlowError("No spot in this book prints blurry");
@@ -171,6 +171,24 @@ export async function askForPhotos(o: Order, by: string): Promise<PhotoRequest> 
     .returning();
   await timeline(o.id, "We asked for sharper copies of a few photos. Your order waits for them.", "admin");
   await tell("photos_asked", o, r, r.id);
+  return r;
+}
+
+/**
+ * Staff: edit the book without asking the customer first (owner, 2026-12-11:
+ * staff may already have the original, as with TK-041226-100). Opens a request
+ * as "received" with no message to the customer; they hear from us only when
+ * staff send the updated album for approval. An open request is reused.
+ */
+export async function startStaffEdit(o: Order, by: string): Promise<PhotoRequest> {
+  if (!isEditableStatus(o.status)) throw new PhotoFlowError("Only a paid order can be edited");
+  const open = await openRequest(o.id);
+  if (open) return open;
+  const db = requireOpsDb();
+  const [r] = await db
+    .insert(photoRequests)
+    .values({ orderId: o.id, token: randomBytes(24).toString("base64url"), state: "received", spots: blurrySpotsOf(o.documentSnapshot as BuilderDocument), replies: {}, askedBy: by, nextReminderAt: null })
+    .returning();
   return r;
 }
 
@@ -273,8 +291,13 @@ const openOrThrow = (r: PhotoRequest, states: PhotoRequestState[] = ["waiting", 
 
 async function saveReplies(r: PhotoRequest, replies: SpotReplies): Promise<PhotoRequest> {
   const db = requireOpsDb();
-  // a new photo after staff made a draft: the draft is rebuilt from the order's book next time
-  const [u] = await db.update(photoRequests).set({ replies, ...(r.draft && r.state !== "review" ? { draft: null } : null) }).where(eq(photoRequests.id, r.id)).returning();
+  // a new photo after staff started editing: put it straight into their draft,
+  // in the spot it replaces, keeping every other change they made
+  // only the spots whose answer just changed, so nothing staff moved since is undone
+  const before = r.replies as SpotReplies;
+  const changed: SpotReplies = Object.fromEntries(Object.entries(replies).filter(([k, v]) => JSON.stringify(before[k]) !== JSON.stringify(v)));
+  const draft = r.draft && r.state !== "review" && Object.keys(changed).length ? await applyReplies(r.draft as BuilderDocument, { ...r, replies: changed }) : undefined;
+  const [u] = await db.update(photoRequests).set({ replies, ...(draft ? { draft } : null) }).where(eq(photoRequests.id, r.id)).returning();
   return u;
 }
 

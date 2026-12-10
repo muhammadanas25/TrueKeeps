@@ -40,6 +40,12 @@ A customer can also keep their photos as they are.
 - **Reminders**: the `photos.remind` job runs hourly and emails customers still "waiting"
   2 days, then 4 days, after the ask.
 - An order is asked once: after the customer answers, the button is gone.
+- **Edit book** (2026-12-11, for TK-041226-100): staff can open any paid, printing, shipped or
+  delivered order in the editor without asking the customer first, for example when staff already
+  have the original. Nothing goes to the customer until "Send for approval". Staff add photos
+  through the customer's page with `?add=1` ("Upload photos for them"); each goes straight into
+  the draft in the spot it replaces, keeping the other changes. Asking for photos works on
+  printed orders too (reprints); the hold on printing matters only before the printer.
 
 ## Consequences
 

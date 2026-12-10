@@ -174,7 +174,10 @@ export default function PhotoRequestPage({ token }: { token: string }) {
   if (v.state === "review" && v.book) return <Approve v={v} busy={busy} error={error} onApprove={() => void run("approve", () => call<View>(`/api/photos/${token}/approve`, "POST", {}))} />;
 
   /* ── done ── */
-  if (v.state !== "waiting") {
+  // staff adding photos for the customer ("Upload photos for them", ?add): the
+  // replace list stays open after the customer has sent theirs, or before any ask
+  const adding = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("add");
+  if (v.state !== "waiting" && !(v.state === "received" && adding)) {
     const words =
       v.state === "received"
         ? ["Thank you! We got your photos.", "We're putting them in your album and will send it to you to check before we print."]
@@ -275,6 +278,11 @@ export default function PhotoRequestPage({ token }: { token: string }) {
           <AlertTriangle size={15} /> {error}
         </p>
       ) : null}
+      {v.state === "received" ? (
+        <p className="ph-note">
+          <b>Adding photos for the customer.</b> Each new photo goes straight into the album being edited. Close this page when you're done.
+        </p>
+      ) : (
       <div className="ph-foot">
         <button type="button" className="bb-btn bb-btn-primary bb-btn-lg" disabled={Boolean(busy) || !answered} onClick={sendAll}>
           {busy === "send" ? <Loader2 className="tke-spin" size={17} /> : null} Send to TrueKeeps <ArrowRight size={17} />
@@ -288,6 +296,7 @@ export default function PhotoRequestPage({ token }: { token: string }) {
           </button>
         ) : null}
       </div>
+      )}
     </Frame>
   );
 }

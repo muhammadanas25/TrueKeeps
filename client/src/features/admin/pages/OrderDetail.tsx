@@ -39,7 +39,7 @@ import { day, lookOf, money, printTone, waLink, when } from "../format";
 import { ErrorNote, Loading, Pill, StatusPill, TagChip } from "../parts";
 import { MessagesCard } from "../Messages";
 import { PhotoRequestCard } from "../PhotoRequestCard";
-import { isOpen } from "@shared/photo-request";
+import { isEditableStatus, isOpen } from "@shared/photo-request";
 
 const STEPS = ["Placed", "Paid", "At printer", "Shipped", "Delivered"] as const;
 const STEP_OF: Partial<Record<OrderStatus, number>> = { pending_payment: 0, expired: 0, paid: 1, in_production: 2, shipped: 3, delivered: 4 };
@@ -258,7 +258,15 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           check={q.data.printCheck}
           placedAt={o.createdAt}
           // once per order: after the customer answered (or staff printed as is), don't ask again
-          canAsk={status === "paid" && !q.data.photos?.request}
+          canAsk={isEditableStatus(status) && !q.data.photos?.request}
+          // edit the book now (e.g. staff already have the original), no message to the customer yet
+          canEdit={isEditableStatus(status) && !waitingPhotos}
+          onEdit={() =>
+            void act(async () => {
+              await adminFetch(`/api/admin/ops/orders/${o.id}/photos/edit`, { method: "POST", body: {} });
+              navigate(`~/admin/edit/${o.id}`);
+            }, "Opening the book")
+          }
           busy={busy}
           onAsk={() => void act(() => adminFetch(`/api/admin/ops/orders/${o.id}/photos/ask`, { method: "POST", body: {} }), "Asked. The customer is emailed their link; WhatsApp it too from the Photos card.")}
         />
@@ -480,9 +488,14 @@ function PrintCheckCard({
   check,
   placedAt,
   canAsk,
+  canEdit,
   busy,
   onAsk,
+  onEdit,
 }: {
+  /** staff may open the book in the editor and send an update for approval */
+  canEdit: boolean;
+  onEdit: () => void;
   check: NonNullable<OrderDetail["printCheck"]>;
   placedAt: string;
   /** a paid order not already waiting for photos */
@@ -491,8 +504,18 @@ function PrintCheckCard({
   onAsk: () => void;
 }) {
   const n = check.blurry.length;
+  const editBtn = canEdit ? (
+    <button type="button" className="oc-btn" disabled={busy} onClick={onEdit} title="Open the book, put in better photos or change pages, then send it to the customer to approve. Nothing is sent until then.">
+      Edit book
+    </button>
+  ) : null;
   if (!n) {
-    return check.fine ? <p className="oc-small">Print check: all {check.fine} photo spots print sharp.</p> : null;
+    return check.fine || editBtn ? (
+      <div className="oc-row">
+        {check.fine ? <span className="oc-small">Print check: all {check.fine} photo spots print sharp.</span> : null}
+        {editBtn}
+      </div>
+    ) : null;
   }
   return (
     <section className="oc-card" aria-labelledby="pc">
@@ -545,8 +568,9 @@ function PrintCheckCard({
           </tbody>
         </table>
       </div>
-      {canAsk ? (
+      {canAsk || editBtn ? (
         <div className="oc-row">
+          {canAsk ? (
           <button
             type="button"
             className="oc-btn primary"
@@ -555,6 +579,8 @@ function PrintCheckCard({
           >
             Ask for sharper photos
           </button>
+          ) : null}
+          {editBtn}
         </div>
       ) : null}
     </section>

@@ -39,6 +39,8 @@ export function PhotoRequestCard({
   const r = photos.request;
   const [shown, setShown] = useState<string | null>(null);
   const open = r ? isOpen(r.state) : false;
+  // staff started editing without asking the customer: nothing has gone to them yet
+  const staffOnly = Boolean(r && r.state === "received" && !r.receivedAt && !r.sentAt);
   const copy = async (text: string, what: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -54,13 +56,13 @@ export function PhotoRequestCard({
     <section className="oc-card" aria-labelledby="ph">
       <div className="oc-card-head">
         <h2 id="ph">Photos</h2>
-        {r ? <Pill tone={open ? "warn" : "ok"}>{PHOTO_STATE_LABEL[r.state]}</Pill> : null}
+        {r ? <Pill tone={open ? "warn" : "ok"}>{staffOnly ? "Staff editing" : PHOTO_STATE_LABEL[r.state]}</Pill> : null}
       </div>
       {r ? (
         <>
           <dl className="oc-ph-facts">
             <div>
-              <dt>Asked</dt>
+              <dt>{staffOnly ? "Started" : "Asked"}</dt>
               <dd>
                 {when(r.askedAt)}
                 {r.askedBy ? ` · ${r.askedBy}` : ""}
@@ -103,10 +105,10 @@ export function PhotoRequestCard({
 
           {open ? (
             <div className="oc-row">
-              <Link href={`/admin/edit/${orderId}`} className="oc-btn primary">
+              <Link href={`~/admin/edit/${orderId}`} className="oc-btn primary">
                 <PenLine size={14} aria-hidden /> {r.state === "review" ? "See what was sent" : r.hasDraft ? "Continue editing" : "Edit book"}
               </Link>
-              <a className="oc-btn" href={r.link} target="_blank" rel="noopener noreferrer">
+              <a className="oc-btn" href={`${r.link}?add=1`} target="_blank" rel="noopener noreferrer">
                 <Upload size={14} aria-hidden /> Upload photos for them
               </a>
               <button type="button" className="oc-btn" onClick={() => void copy(r.link, "Customer's link")}>
