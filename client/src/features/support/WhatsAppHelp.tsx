@@ -3,15 +3,14 @@
  * already typed (owner, 2026-11-21).
  *
  * What: a "Help" button that opens WhatsApp (shared/payments.ts
- * SUPPORT_WHATSAPP) with a message like
+ * SUPPORT_WHATSAPP) with the owner's message typed in (Aamir, 2026-12-10):
  *
- *   Hi Truekeeps, I need help.
- *   Order: TK-7F3K9Q
- *   Book: 3f2a91c0
- *   Where: Step 5 of 7
+ *   Hi Truekeeps! I need help with my order.
  *
- * so whoever answers can find the customer's book or order without asking.
- * The customer sees the text before sending and can change it.
+ * On an order page the order number follows on its own line
+ * ("Order: TK-101226-100"), so whoever answers can find it without asking.
+ * The earlier book id and "Where: Step 5 of 7" lines were dropped for the
+ * owner's wording. The customer sees the text before sending and can change it.
  *
  * Where it shows:
  *  - `WhatsAppHelpFloating` (mounted once in App.tsx): bottom-right on the
@@ -62,13 +61,12 @@ export function useSupportContext(ctx: SupportContext | null) {
   }, [key]);
 }
 
-/** The prefilled message. Only facts the customer can see themselves. */
-export function supportMessage(ctx: SupportContext | null, path: string): string {
-  const lines = ["Hi Truekeeps, I need help."];
-  if (ctx?.orderNumber) lines.push(`Order: ${ctx.orderNumber}`);
-  if (ctx?.bookId) lines.push(`Book: ${ctx.bookId.slice(0, 8)}`);
-  lines.push(`Where: ${ctx?.where || path || "/"}`);
-  return lines.join("\n");
+/** The owner's words for the Help button (Aamir, 2026-12-10). */
+export const HELP_MESSAGE = "Hi Truekeeps! I need help with my order.";
+
+/** The prefilled message: the owner's words, plus the order number on an order page. */
+export function supportMessage(ctx: SupportContext | null, _path: string): string {
+  return ctx?.orderNumber ? `${HELP_MESSAGE}\nOrder: ${ctx.orderNumber}` : HELP_MESSAGE;
 }
 
 function useHelpHref(): string {

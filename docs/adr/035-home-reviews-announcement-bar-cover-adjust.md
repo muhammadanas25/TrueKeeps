@@ -73,3 +73,7 @@ With the production build and a copy of the dev database:
   designer's white question-mark bubble (owner, 2026-12-10, after seeing
   the logo there). Every other WhatsApp link or button shows the full
   WhatsApp logo.
+- **Help button message.** The Help button's WhatsApp message is now the
+  owner's words, "Hi Truekeeps! I need help with my order." (Aamir,
+  2026-12-10). On an order page the order number follows on its own line.
+  The book id and "Where: …" lines were dropped.
