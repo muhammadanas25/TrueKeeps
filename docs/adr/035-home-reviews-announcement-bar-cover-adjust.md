@@ -53,7 +53,9 @@ With the production build and a copy of the dev database:
 
 ## Update, 2026-12-10: WhatsApp logo colour, footer policies, new support number
 
-- **WhatsApp logo.** Now the official full-colour form: a white glyph on a
+- **WhatsApp logo.** Now the official full-colour form (later the same day,
+  owner: "keep it full": the green speech bubble with its tail filling the
+  square, white outline and handset inside; first version was a white glyph on a
   WhatsApp-green (#25D366) circle. Before, it took the colour of the text
   around it. The owner asked for "the true colour of WhatsApp, not
   blended", and the green circle reads on the indigo bars, white pages and
