@@ -24,9 +24,10 @@
  */
 
 import { useState } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, MapPin, MessageCircle, Phone, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, MapPin, Phone, RefreshCw } from "lucide-react";
 import { TRANSITIONS, STATUS_LABEL, type OrderStatus } from "@shared/orders";
 import { printFileName } from "@shared/order-number";
 import { printerMessage } from "@shared/printer-message";
@@ -358,7 +359,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
                 <Phone size={14} aria-hidden /> Call
               </a>
               <a className="oc-btn sm" href={waLink(o.contactPhone)} target="_blank" rel="noreferrer">
-                <MessageCircle size={14} aria-hidden /> WhatsApp
+                <WhatsAppIcon size={14} /> WhatsApp
               </a>
               <CopyButton text={o.contactPhone} label="Copy" />
             </div>

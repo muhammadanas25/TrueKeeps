@@ -15,7 +15,8 @@
  *     private Cloudflare bucket that encrypts at rest, read through
  *     short-lived signed links. Links to the Privacy Policy (Aamir's
  *     words, shared/policy-docs.ts, ADR 028).
- *  4. Questions? WhatsApp us — opens the chat.
+ *  4. Questions? WhatsApp us — opens the chat, with the WhatsApp logo
+ *     (owner, 2026-12-10) in place of the designer's chat bubble.
  * "Prepaid, secure checkout" from the designer's file was dropped: prepaid is
  * our rule, not a benefit, and is explained at checkout and in the FAQ.
  *
@@ -28,6 +29,7 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { SUPPORT_WHATSAPP } from "@shared/payments";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 /** One filled icon: a square viewBox and its paths. */
 function Glyph({ box, children }: { box: number; children: ReactNode }) {
@@ -63,12 +65,6 @@ const LockIcon = () => (
   </Glyph>
 );
 
-const ChatIcon = () => (
-  <Glyph box={118.33}>
-    <path d="M 57.54 70.47 C 53.96 71.5 52.55 75.17 53.64 78.14 C 54.7 81.04 57.85 82.59 60.74 81.77 C 63.94 80.88 65.7 77.63 64.85 74.54 C 64.03 71.59 60.96 69.48 57.54 70.47 M 53.11 57.07 C 53.23 61.38 55.26 64.5 59.46 64.4 C 62.92 64.32 65.49 61.11 65.06 57.34 C 64.99 56.76 65.18 55.34 65.29 54.61 C 74.76 51.43 79.91 41.77 77.74 32.29 C 75.57 22.87 66.58 16.43 56.8 17.65 C 47.46 18.82 39.96 26.87 40.13 36.78 C 40.18 40.23 43.14 42.51 46.15 42.43 C 49.45 42.34 51.81 39.79 51.91 36.31 C 52.04 32.17 55.48 29.18 59.41 29.29 C 62.97 29.38 66.09 32.23 66.46 35.98 C 66.81 39.59 64.2 42.8 60.58 43.81 C 54.49 45.5 52.92 50.98 53.11 57.07 M 100.44 99.44 L 31.99 99.48 L 10.1 116.75 C 8.4 118.09 5.92 118.33 3.92 117.43 C 2.2 116.66 0.6 114.63 0.6 112.07 L 0.62 17.55 C 0.62 7.76 8.51 0 18.24 0 L 100.1 0 C 109.83 0 117.71 7.78 117.71 17.52 L 117.73 81.68 C 117.74 91.15 110.43 99.44 100.44 99.44" />
-  </Glyph>
-);
-
 /** The label, split where the design breaks it (two short lines under each icon). */
 function Label({ a, b }: { a: string; b: string }) {
   return (
@@ -98,7 +94,7 @@ export function TrustBar() {
           <Label a="Encrypted and" b="private to you" />
         </Link>
         <a className="lp-tb-item lp-tb-link" href={`https://wa.me/${SUPPORT_WHATSAPP.digits}`} target="_blank" rel="noreferrer">
-          <ChatIcon />
+          <WhatsAppIcon className="lp-tb-icon" />
           <Label a="Questions?" b="WhatsApp us" />
         </a>
       </div>

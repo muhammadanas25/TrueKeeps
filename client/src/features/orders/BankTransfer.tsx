@@ -13,7 +13,8 @@
  */
 
 import { useState } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { Check, Copy } from "lucide-react";
 import { formatPKR } from "@shared/pricing";
 import { BANK_DETAILS, SUPPORT_WHATSAPP, whatsappLink } from "@shared/payments";
 
@@ -64,7 +65,7 @@ export function BankTransferSteps({ orderNumber, totalMinor }: { orderNumber: st
           Send the payment screenshot on WhatsApp to <b>{SUPPORT_WHATSAPP.display}</b>, with your order number.
         </p>
         <a className="bb-btn bb-btn-primary bt-wa" href={whatsappLink(`Payment for order ${orderNumber}`)} target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={17} /> Send screenshot on WhatsApp
+          <WhatsAppIcon size={17} /> Send screenshot on WhatsApp
         </a>
         <p className="bt-small">Opens WhatsApp with "Payment for order {orderNumber}" already typed. Attach the screenshot and send.</p>
       </section>

@@ -21,7 +21,8 @@
  */
 
 import { useState } from "react";
-import { MessageCircle, Send } from "lucide-react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { Send } from "lucide-react";
 import { PRINTER_WHATSAPP_DISPLAY, printerWhatsAppUrl } from "@shared/printer-message";
 
 /** Can this browser put a ZIP in the share sheet? Asked with an empty file, so nothing is fetched to find out. */
@@ -116,7 +117,7 @@ export function SendToPrinter({
         {fetching ? `Getting the ZIP${phase.pct ? ` ${phase.pct}%` : ""}…` : phase.kind === "ready" ? "Share ZIP now" : "Send ZIP"}
       </button>
       <a className={`oc-btn ${size}`} href={printerWhatsAppUrl(message)} target="_blank" rel="noopener noreferrer">
-        <MessageCircle size={size === "lg" ? 16 : 14} aria-hidden /> Send message
+        <WhatsAppIcon size={size === "lg" ? 16 : 14} /> Send message
       </a>
       {phase.kind === "ready" ? (
         <p className="oc-small" role="status" style={{ flexBasis: "100%", margin: 0 }}>

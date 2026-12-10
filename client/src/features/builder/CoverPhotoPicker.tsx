@@ -32,6 +32,7 @@ export function CoverPhotoRow({
   chosen,
   theme,
   onOpen,
+  onAdjust,
   compact = false,
 }: {
   photo: BuilderPhoto | undefined;
@@ -39,6 +40,8 @@ export function CoverPhotoRow({
   chosen: boolean;
   theme: BookTheme;
   onOpen: () => void;
+  /** move and zoom the photo in place (step 3's CoverAdjustSheet); no button when absent */
+  onAdjust?: () => void;
   /** phones: one tappable line */
   compact?: boolean;
 }) {
@@ -60,9 +63,16 @@ export function CoverPhotoRow({
         <b>Cover photo</b>
         <span>{chosen ? "Chosen by you" : "We picked this one for you. Change it anytime."}</span>
       </span>
-      <button type="button" className="bb-btn bb-btn-secondary cp-btn" onClick={onOpen}>
-        Change photo
-      </button>
+      <span className="cp-btns">
+        {onAdjust ? (
+          <button type="button" className="bb-btn bb-btn-secondary cp-btn" onClick={onAdjust}>
+            Adjust
+          </button>
+        ) : null}
+        <button type="button" className="bb-btn bb-btn-secondary cp-btn" onClick={onOpen}>
+          Change photo
+        </button>
+      </span>
     </div>
   );
 }

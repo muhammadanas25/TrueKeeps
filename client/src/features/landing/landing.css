@@ -292,6 +292,25 @@ html.motion-ok .lp-divider:not(.in) { transform: scaleX(0); }
 .lp-reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .lp-reveal { opacity: 1; transform: none; transition: none; } }
 
+/* ── announcement bar (AnnouncementBar.tsx, docs/adr/035) ──
+   The brand's dark pink, Rose 600 (the "Start my album" button's colour),
+   with white words (owner, 2026-12-10: first "make it pink", then "use dark
+   pink as we had"), above the top bar; it scrolls away while the top bar
+   stays. White on Rose 600 is 4.9:1, as for the site's buttons. */
+.lp-ann.lp-ann { position: relative; z-index: 51; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 0 12px; background: var(--tk-rose-600); color: #fff; font-family: var(--font-body); font-size: 14px; line-height: 20px; }
+.lp-ann .lp-ann-slot { min-width: 0; max-width: 760px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-ann .lp-ann-text { color: #fff; text-decoration: none; }
+.lp-ann a.lp-ann-text { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.55); text-underline-offset: 4px; }
+.lp-ann a.lp-ann-text:hover { text-decoration-color: currentColor; }
+.lp-ann .lp-ann-arrow { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.lp-ann .lp-ann-arrow:hover { background: rgba(255, 255, 255, 0.14); }
+.lp-ann :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 720px) {
+  .lp-ann.lp-ann { min-height: 40px; gap: 0; padding: 0 2px; font-size: 13px; justify-content: space-between; }
+  .lp-ann .lp-ann-slot { flex: 1; }
+  .lp-ann .lp-ann-arrow { width: 40px; height: 40px; }
+}
+
 /* ── phone menu: the side drawer (MobileMenu.tsx; canvas "Truekeeps: Phone menu", A) ──
    The panel is portalled into <body>, outside .lp, so it sets its own font.
    Every rule has two classes or an element, so no landing rule outranks it

@@ -35,8 +35,8 @@ export function coverFrameFor(frame: Placement | null | undefined, photoId: stri
   return frame && frame.photoId === photoId ? frame : { ...DEFAULT_FRAMING, photoId };
 }
 
-/** Highest zoom that still prints at DPI_MIN or better (at least 1, at most 4). */
-function maxZoomFor(photo: BuilderPhoto, inches: { w: number; h: number }, tilt: number): number {
+/** Highest zoom that still prints at DPI_MIN or better (at least 1, at most 4). Also used by step 3's CoverAdjustSheet. */
+export function maxZoomFor(photo: BuilderPhoto, inches: { w: number; h: number }, tilt: number): number {
   if (!photo.w || !photo.h) return 2;
   const dpi = effectiveDpi({ w: photo.w, h: photo.h }, inches, tiltCover(tilt, inches.w / inches.h));
   return Math.max(1, Math.min(4, dpi / DPI_MIN));

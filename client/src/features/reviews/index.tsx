@@ -31,8 +31,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Eye, MessageCircle, Pencil, Play, Star, Upload, X } from "lucide-react";
+import { Eye, Pencil, Play, Star, Upload, X } from "lucide-react";
 import {
   maxBytesFor,
   mb,
@@ -46,7 +47,7 @@ import {
 } from "@shared/reviews";
 import { SUPPORT_WHATSAPP } from "@shared/payments";
 import { BUILDER_PATH, Footer, Nav } from "../landing/sections";
-import flower from "../landing/assets/flower-bullet.svg";
+import { Flower, RailButtons, Stars, Testimonials } from "./Testimonials";
 import "../landing/landing.css";
 import "./reviews.css";
 
@@ -58,20 +59,6 @@ import "./reviews.css";
 const REVIEW_WHATSAPP = SUPPORT_WHATSAPP;
 
 /* ── small pieces ──────────────────────────────────────────────── */
-
-function Stars({ n, size = 16 }: { n: number; size?: number }) {
-  return (
-    <span className="rv-stars" role="img" aria-label={`${n} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <Star key={i} size={size} strokeWidth={1.8} fill={i <= n ? "currentColor" : "none"} aria-hidden="true" />
-      ))}
-    </span>
-  );
-}
-
-function Flower({ size = 20 }: { size?: number }) {
-  return <img src={flower} alt="" width={size} height={size} aria-hidden="true" />;
-}
 
 /** "Write a review" / "See reviews", with the section being read lit up. */
 function SectionSwitch({ active, hasReviews, className = "" }: { active: "leave" | "reviews"; hasReviews: boolean; className?: string }) {
@@ -351,7 +338,7 @@ function ReviewForm({ onSent }: { onSent: () => void }) {
       <div className="rv-wa">
         <p>Big video? Send it on WhatsApp instead.</p>
         <a className="rv-btn rv-btn-line" href={`https://wa.me/${REVIEW_WHATSAPP.digits}?text=${encodeURIComponent(waText)}`} target="_blank" rel="noreferrer">
-          <MessageCircle size={16} aria-hidden="true" /> Send on WhatsApp
+          <WhatsAppIcon size={16} /> Send on WhatsApp
         </a>
       </div>
       <p className="rv-small">WhatsApp: {REVIEW_WHATSAPP.display}. By sending a review, you agree we can show it on our website and Instagram.</p>
@@ -374,105 +361,7 @@ function Thanks({ onAnother }: { onAnother: () => void }) {
   );
 }
 
-/* ── the published reviews ─────────────────────────────────────── */
-
-/** Scroll a rail to card `i`, centred. */
-const scrollToCard = (rail: HTMLElement | null, i: number) => {
-  const card = rail?.children[i] as HTMLElement | undefined;
-  if (!rail || !card) return;
-  rail.scrollTo({ left: card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-};
-
-/** Which card is nearest the middle of a rail, kept up to date as it scrolls. */
-function useCentred(rail: React.RefObject<HTMLElement | null>, count: number) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    const el = rail.current;
-    if (!el) return;
-    let raf = 0;
-    const measure = () => {
-      raf = 0;
-      const mid = el.scrollLeft + el.clientWidth / 2;
-      let best = 0;
-      let dist = Infinity;
-      Array.from(el.children).forEach((c, k) => {
-        const h = c as HTMLElement;
-        const d = Math.abs(h.offsetLeft + h.offsetWidth / 2 - mid);
-        if (d < dist) {
-          dist = d;
-          best = k;
-        }
-      });
-      setI(best);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-    measure();
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      el.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [rail, count]);
-  return i;
-}
-
-function RailButtons({ onPrev, onNext, atStart, atEnd, label }: { onPrev: () => void; onNext: () => void; atStart: boolean; atEnd: boolean; label: string }) {
-  return (
-    <div className="rv-arrows">
-      <button type="button" className="rv-round" onClick={onPrev} disabled={atStart} aria-label={`Previous ${label}`}>
-        <ChevronLeft size={18} />
-      </button>
-      <button type="button" className="rv-round solid" onClick={onNext} disabled={atEnd} aria-label={`Next ${label}`}>
-        <ChevronRight size={18} />
-      </button>
-    </div>
-  );
-}
-
-function Testimonials({ reviews }: { reviews: PublicReview[] }) {
-  const rail = useRef<HTMLDivElement>(null);
-  const at = useCentred(rail, reviews.length);
-  // start on the second card when there are three or more, as drawn (one each side)
-  useEffect(() => {
-    if (reviews.length >= 3) requestAnimationFrame(() => rail.current && scrollToCard(rail.current, 1));
-  }, [reviews.length]);
-  return (
-    <section className="rv-sec" id="reviews" aria-labelledby="rv-t-h">
-      <div className="lp-wrap rv-head">
-        <h2 id="rv-t-h">In their own words</h2>
-        <p>Real reviews from people who made an album with us.</p>
-      </div>
-      <div ref={rail} className="rv-rail rv-quotes" tabIndex={0} aria-label="Reviews, scroll sideways for more">
-        {reviews.map((r, k) => (
-          <figure key={r.id} className={"rv-card rv-quote" + (k < at ? " tilt-l" : k > at ? " tilt-r" : "")} aria-current={k === at ? "true" : undefined}>
-            <span className="rv-avatar">
-              <Flower size={22} />
-            </span>
-            <figcaption>{r.name}</figcaption>
-            <div className="rv-quote-stars">
-              <Stars n={r.rating} />
-              <b>{r.rating.toFixed(1)}</b>
-            </div>
-            <blockquote>“{r.body}”</blockquote>
-          </figure>
-        ))}
-      </div>
-      {reviews.length > 1 ? (
-        <div className="rv-rail-foot">
-          <div className="rv-dots" aria-hidden="true">
-            {reviews.map((r, k) => (
-              <i key={r.id} className={k === at ? "on" : ""} />
-            ))}
-          </div>
-          <p className="rv-swipe">Swipe to see more</p>
-          <RailButtons label="review" atStart={at === 0} atEnd={at === reviews.length - 1} onPrev={() => scrollToCard(rail.current, at - 1)} onNext={() => scrollToCard(rail.current, at + 1)} />
-        </div>
-      ) : null}
-    </section>
-  );
-}
+/* ── the published reviews (the carousel lives in Testimonials.tsx, shared with the home page) ── */
 
 function Videos({ items, onOpen }: { items: Array<{ r: PublicReview; url: string }>; onOpen: (url: string, name: string) => void }) {
   const rail = useRef<HTMLDivElement>(null);

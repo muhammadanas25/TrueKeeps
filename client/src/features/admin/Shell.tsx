@@ -18,7 +18,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bell, Handshake, Home, LogOut, MessageSquareQuote, Package, Printer, Settings, ShieldCheck, Tag } from "lucide-react";
+import { BarChart3, Bell, Handshake, Home, LogOut, Megaphone, MessageSquareQuote, Package, Printer, Settings, ShieldCheck, Tag } from "lucide-react";
 import { ROLE_LABEL, elevationLabel } from "@shared/ops";
 import { adminFetch, AdminError, STEP_UP_EVENT, useAdminQuery, type StaffMe } from "./api";
 import "./admin.css";
@@ -31,6 +31,8 @@ const NAV = [
   { href: "/notifications", label: "Notifications", icon: Bell, owner: false },
   // approve customer reviews before they show on /review (docs/adr/031)
   { href: "/reviews", label: "Reviews", icon: MessageSquareQuote, owner: false },
+  // the strip above the website's top bar (docs/adr/035); Ops may edit it too
+  { href: "/announcement", label: "Announcement bar", icon: Megaphone, owner: false },
   { href: "/promos", label: "Promo codes", icon: Tag, owner: true },
   { href: "/affiliates", label: "Affiliates", icon: Handshake, owner: true },
   { href: "/team", label: "Team & security", icon: ShieldCheck, owner: true },

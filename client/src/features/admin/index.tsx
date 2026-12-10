@@ -17,6 +17,7 @@ import { TeamPage } from "./pages/Team";
 import { PromosPage } from "./pages/Promos";
 import { AffiliatePage, AffiliatesPage } from "./pages/Affiliates";
 import { ReviewsPage } from "./pages/Reviews";
+import { AnnouncementPage } from "./pages/Announcement";
 
 function OwnerOnly() {
   return (
@@ -39,6 +40,7 @@ export default function AdminConsole() {
           <Route path="/analytics">{() => (me.role === "admin" ? <AnalyticsPage /> : <OwnerOnly />)}</Route>
           <Route path="/notifications">{() => <NotificationsPage me={me} />}</Route>
           <Route path="/reviews">{() => <ReviewsPage />}</Route>
+          <Route path="/announcement">{() => <AnnouncementPage />}</Route>
           <Route path="/promos">{() => (me.role === "admin" ? <PromosPage /> : <OwnerOnly />)}</Route>
           <Route path="/affiliates">{() => (me.role === "admin" ? <AffiliatesPage /> : <OwnerOnly />)}</Route>
           <Route path="/affiliates/:id">{(p) => (me.role === "admin" ? <AffiliatePage id={p.id} /> : <OwnerOnly />)}</Route>

@@ -192,3 +192,19 @@
 @media (prefers-reduced-motion: reduce) {
   .rv-page .rv-quote, .rv-page .rv-bar > .lp-wrap, .rv-page .rv-bar::before { transition: none; }
 }
+
+/* Under the carousel: Previous, "See all reviews" (home page only), Next.
+   The two round buttons come from one wrapper, so it steps aside
+   (display: contents) and order places the link between them. */
+.rv-page .rv-arrows-row { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.rv-page .rv-arrows-row .rv-arrows { display: contents; }
+.rv-page .rv-arrows-row .rv-round { order: 0; }
+.rv-page .rv-arrows-row .rv-more-link { order: 1; }
+.rv-page .rv-arrows-row .rv-round.solid { order: 2; }
+/* the home page's copy of the section sits between Occasions and the facts */
+.rv-page.rv-embed { background: transparent; }
+.rv-page.rv-embed .rv-sec { padding-top: 72px; }
+@media (max-width: 720px) {
+  .rv-page .rv-arrows-row .rv-arrows { display: none; }
+  .rv-page.rv-embed .rv-sec { padding-top: 48px; }
+}

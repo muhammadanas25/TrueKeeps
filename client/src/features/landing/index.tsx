@@ -3,7 +3,7 @@
  *
  * Composition ported verbatim from the updated prototype shell
  * (`~/Downloads/landing.jsx`): Nav → Hero → HowItWorks →
- * BookDivider → KnowAlbum → TrustBar → BookDivider → Occasions → PlainFacts → FinalCTA → Footer (plus the phone-only StickyCTA), with
+ * BookDivider → KnowAlbum → TrustBar → BookDivider → Occasions → HomeReviews → PlainFacts → FinalCTA → Footer (plus the phone-only StickyCTA), with
  * reveal-on-scroll handled by useScrollReveal (see that hook for the
  * motion-gating rationale).
  *
@@ -15,6 +15,7 @@ import "./landing.css";
 import { useScrollReveal } from "./use-scroll-reveal";
 import { BookDivider, FinalCTA, Footer, Hero, HowItWorks, KnowAlbum, Nav, Occasions, PlainFacts, StickyCTA } from "./sections";
 import { TrustBar } from "./trust-bar";
+import { HomeReviews } from "./HomeReviews";
 
 export default function LandingPage() {
   useScrollReveal();
@@ -30,6 +31,8 @@ export default function LandingPage() {
       <TrustBar />
       <BookDivider />
       <Occasions />
+      {/* reviews ticked for the home page in Admin › Reviews; nothing when none (owner, 2026-12-10) */}
+      <HomeReviews />
       <PlainFacts />
       <FinalCTA />
       <Footer />

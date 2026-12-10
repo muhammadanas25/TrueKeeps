@@ -29,6 +29,8 @@ import { SpineWords } from "../CoverWords";
 import { sheetsFor, spineWidthIn } from "@shared/spine";
 import { bookPhotos, coverHasPhoto, coverPhotoIdFor, generatePages, occasionById, FEEL_CHOICES, isFeelChoice, LINE_MAX, TITLE_MAX, type CopyVoice } from "../data";
 import { CoverPhotoPicker, CoverPhotoRow } from "../CoverPhotoPicker";
+import { CoverAdjustSheet } from "../CoverAdjustSheet";
+import { coverPhotoInches } from "../editor-v2/CoverAdjust";
 import { fontById, pickerFonts } from "../looks";
 import "../flow.css";
 import { bookTheme, contrastRatio } from "../palette";
@@ -205,7 +207,10 @@ export function ComposeScreen({
   const stageRef = useRef<HTMLDivElement>(null);
   const { progress } = useUploads();
   const [picking, setPicking] = useState(false);
+  // "Adjust" on the cover photo card: move and zoom it here (CoverAdjustSheet)
+  const [adjusting, setAdjusting] = useState(false);
   const coverId = coverPhotoIdFor(state);
+  const coverPhoto = state.photos.find((p) => p.id === coverId);
 
   const photosRef = useRef(state.photos);
   photosRef.current = state.photos;
@@ -283,6 +288,7 @@ export function ComposeScreen({
                     chosen={state.coverPhotoId !== null}
                     theme={theme}
                     onOpen={() => setPicking(true)}
+                    onAdjust={coverPhotoInches(state.coverStyle) && coverPhoto ? () => setAdjusting(true) : undefined}
                   />
                 </div>
               ) : null}
@@ -402,6 +408,22 @@ export function ComposeScreen({
           </p>
         ) : null}
       </div>
+      {adjusting && coverPhoto ? (
+        <CoverAdjustSheet
+          photo={coverPhoto}
+          photos={state.photos}
+          coverStyle={state.coverStyle}
+          theme={theme}
+          title={previewTitle}
+          occasion={occ}
+          frame={state.coverFrame}
+          onSave={(frame) => {
+            set({ coverFrame: frame });
+            setAdjusting(false);
+          }}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : null}
       {picking ? (
         <CoverPhotoPicker
           photos={state.photos}

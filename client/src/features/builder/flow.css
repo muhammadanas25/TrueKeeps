@@ -270,6 +270,13 @@
 .cp-row.compact .cp-text b { font-size: 14px; }
 .cp-change { flex: none; font-size: 14px; font-weight: 700; color: var(--heading); text-decoration: underline; text-underline-offset: 3px; }
 .bb-btn.cp-btn { flex: none; padding: 10px 18px; font-size: 14px; }
+.cp-btns { flex: none; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* phones: the two buttons get their own row under the photo and words, half each */
+@media (max-width: 520px) {
+  .cp-row:has(.cp-btns .cp-btn + .cp-btn) { flex-wrap: wrap; }
+  .cp-row .cp-btns:has(.cp-btn + .cp-btn) { flex: 1 1 100%; flex-wrap: nowrap; }
+  .cp-btns:has(.cp-btn + .cp-btn) .bb-btn.cp-btn { flex: 1; justify-content: center; padding: 10px 12px; }
+}
 
 .cp-veil { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(22, 20, 41, 0.45); }
 .cp-dialog { width: min(760px, 100%); max-height: min(760px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; border-radius: 16px; background: #fff; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3); outline: none; }
@@ -399,3 +406,27 @@
 /* step 6 tucked bar (PreviewScreen, owner 2026-11-28) */
 .pv-tuck-sub { font-size: 13px; line-height: 18px; color: var(--color-fg2); }
 .bb-btn.bk-change.pv-tuck-more { flex: none; }
+
+/* ── step 3: adjust the cover photo (CoverAdjustSheet.tsx; owner 2026-12-10) ──
+   The sheet itself is revert.css's (.rv-veil / .rv-sheet): a bottom sheet on a
+   phone, a dialog from 760 px. The cover is drawn at --pw, the size every
+   cover drawing scales its words from. */
+.rv-sheet.ca-sheet { align-items: stretch; }
+.ca-sheet .ca-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ca-sheet .ca-head h2 { margin: 0; }
+.ca-sheet .ca-x { width: 40px; height: 40px; margin-right: -8px; border: 0; background: none; color: var(--heading); display: grid; place-items: center; cursor: pointer; }
+.ca-sheet .ca-stage { --pw: min(330px, calc(100vw - 60px)); position: relative; align-self: center; width: var(--pw); height: var(--pw); border-radius: 4px; overflow: hidden; box-shadow: 0 10px 30px rgba(42, 30, 92, 0.18); outline-offset: 4px; }
+.ca-sheet .ca-stage .tke-cover-drag { position: absolute; inset: 0; z-index: 4; cursor: move; touch-action: none; }
+.ca-sheet .ca-stage .bb-cover .bb-ph { outline: 2px solid #CA3A58; outline-offset: -2px; }
+.ca-sheet .ca-hint { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: rgba(22, 20, 41, 0.6); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; white-space: nowrap; }
+.ca-sheet .ca-zoom { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--heading); }
+.ca-sheet .ca-zoom svg { flex: none; color: var(--color-fg2); }
+.ca-sheet .ca-zoom input { flex: 1; min-width: 0; accent-color: var(--heading); }
+.ca-sheet .ca-note { margin: -6px 0 0; font-size: 13px; line-height: 18px; color: var(--color-fg2); }
+.ca-sheet .ca-actions { display: flex; gap: 10px; }
+.ca-sheet .ca-actions .bb-btn { justify-content: center; }
+.ca-sheet .ca-actions .ca-done { flex: 1; }
+@media (min-width: 760px) {
+  .rv-sheet.ca-sheet { max-width: 520px; }
+  .ca-sheet .ca-stage { --pw: 440px; }
+}

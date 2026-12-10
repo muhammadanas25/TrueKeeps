@@ -12,8 +12,9 @@
  */
 
 import { useState } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, MessageCircle } from "lucide-react";
+import { Copy } from "lucide-react";
 import { formatPKR } from "@shared/pricing";
 import { AppShell } from "@/features/account/AppShell";
 import { useSession } from "@/features/auth/useSession";
@@ -55,7 +56,7 @@ function LinkCard({ link, commission, windowDays }: { link: string; commission: 
           <Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy link"}
         </button>
         <a href={share} target="_blank" rel="noopener noreferrer">
-          <MessageCircle size={16} aria-hidden="true" /> Share on WhatsApp
+          <WhatsAppIcon size={16} /> Share on WhatsApp
         </a>
       </div>
       <small>

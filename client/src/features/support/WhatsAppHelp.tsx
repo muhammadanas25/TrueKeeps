@@ -26,8 +26,9 @@
  */
 
 import { useEffect, useSyncExternalStore } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { useLocation } from "wouter";
-import { MessageCircle } from "lucide-react";
+
 import { SUPPORT_WHATSAPP, whatsappLink } from "@shared/payments";
 import "./support.css";
 
@@ -81,7 +82,7 @@ export function WhatsAppHelpButton({ className = "" }: { className?: string }) {
   const href = useHelpHref();
   return (
     <a className={"wa-help-inline " + className} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Help on WhatsApp, ${SUPPORT_WHATSAPP.display}`} title="Help on WhatsApp">
-      <MessageCircle size={17} />
+      <WhatsAppIcon size={17} />
       <span className="wa-help-label">Help</span>
     </a>
   );
@@ -94,7 +95,7 @@ export function WhatsAppHelpFloating() {
   if (path.startsWith("/wizard") || path.startsWith("/admin") || path.startsWith("/create")) return null;
   return (
     <a className="wa-help-float" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Help on WhatsApp, ${SUPPORT_WHATSAPP.display}`}>
-      <MessageCircle size={20} />
+      <WhatsAppIcon size={20} />
       <span>Help</span>
     </a>
   );

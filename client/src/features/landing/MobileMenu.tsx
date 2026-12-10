@@ -28,9 +28,10 @@
  */
 
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
-import { ChevronRight, Menu, MessageCircle, X } from "lucide-react";
+import { ChevronRight, Menu, X } from "lucide-react";
 import { SUPPORT_WHATSAPP } from "@shared/payments";
 import { useSession } from "@/features/auth/useSession";
 import { TKLogo } from "./primitives";
@@ -204,7 +205,7 @@ export function MobileMenu({ startHref }: { startHref: string }) {
             </div>
 
             <a className="lp-menu-wa" href={`https://wa.me/${SUPPORT_WHATSAPP.digits}`} target="_blank" rel="noreferrer">
-              <MessageCircle size={20} aria-hidden="true" /> Questions? WhatsApp us
+              <WhatsAppIcon size={20} /> Questions? WhatsApp us
             </a>
 
             <div className="lp-menu-small">{POLICY_LINKS.map(([l, h]) => link(l, h, ""))}</div>

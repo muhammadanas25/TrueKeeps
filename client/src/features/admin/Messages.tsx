@@ -15,7 +15,8 @@
  */
 
 import { useState } from "react";
-import { Check, Copy, Mail, MessageCircle } from "lucide-react";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { Check, Copy, Mail } from "lucide-react";
 import { adminFetch, type OrderMessageView } from "./api";
 import { when } from "./format";
 import { Pill } from "./parts";
@@ -67,7 +68,7 @@ export function MessageButtons({
     <div className="oc-row">
       {whatsappUrl ? (
         <button type="button" className={`oc-btn primary ${size}`} onClick={() => send("whatsapp", whatsappUrl)}>
-          <MessageCircle size={16} aria-hidden /> {size ? "WhatsApp" : `Open WhatsApp to ${name}`}
+          <WhatsAppIcon size={16} /> {size ? "WhatsApp" : `Open WhatsApp to ${name}`}
         </button>
       ) : (
         <span className="oc-small">No WhatsApp number on this order</span>

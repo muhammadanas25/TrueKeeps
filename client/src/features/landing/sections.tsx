@@ -29,6 +29,7 @@ import { Link } from "wouter";
 import { ArrowRight, Baby, Cake, Check, Heart, Instagram, Plane } from "lucide-react";
 import { TKLogo } from "./primitives";
 import { MobileMenu } from "./MobileMenu";
+import { AnnouncementBar } from "./AnnouncementBar";
 import { BOOK_IMAGES } from "./book-images";
 import heroSm from "./assets/hero-1280.webp";
 import heroLg from "./assets/hero-2400.webp";
@@ -72,6 +73,9 @@ export function Nav() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   return (
+    <>
+    {/* the announcement strip above the top bar, set in Admin (docs/adr/035) */}
+    <AnnouncementBar />
     <nav className={"lp-nav" + (scrolled ? " scrolled" : "")}>
       <div className="lp-wrap">
         <Link href="/" aria-label={`${SITE.name} home`}>
@@ -96,6 +100,7 @@ export function Nav() {
         </div>
       </div>
     </nav>
+    </>
   );
 }
 
