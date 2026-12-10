@@ -255,9 +255,6 @@
 .lp-fcol a { display: block; font-size: 14px; line-height: 22px; color: var(--on-dark-soft); text-decoration: none; text-underline-offset: 4px; margin-bottom: 10px; }
 .lp-fcol a:hover { color: #fff; text-decoration: underline; }
 /* bottom bar: copyright left; policies and Instagram right (website copy v1) */
-.lp-footer-legal { display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; }
-.lp-footer-legal a { color: var(--on-dark-soft); text-decoration: none; text-underline-offset: 4px; }
-.lp-footer-legal a:hover { color: #fff; text-decoration: underline; }
 .lp-footer-ig { display: inline-grid; place-items: center; }
 .lp-footer-bar { grid-column: 1 / -1; border-top: 1px solid rgba(255, 255, 255, 0.14); margin-top: 44px; padding-top: 22px; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 14px; line-height: 22px; color: var(--on-dark-faint); }
 
@@ -387,7 +384,6 @@ nav.lp-menu { position: absolute; top: 0; right: 0; bottom: 0; width: min(330px,
   .lp-included { grid-template-columns: 1fr; }
   /* layout cards keep their two lines stacked (the price cards sit side by side) */
   .lp-price-card.lp-layout-card { display: block; }
-  .lp-footer-legal { gap: 0 18px; }
   .lp-page-grid { grid-template-columns: 1fr 1fr; gap: 20px 12px; }
   .lp-crumbs a { display: inline-block; padding: 12px 0; }
   .lp-crumbs { padding-top: 6px; }

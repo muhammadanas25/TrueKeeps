@@ -24,13 +24,17 @@
  *     a paragraph that is all **bold** is a strong line there
  * Inline: **bold** and [text](/link) only.
  *
- * Placeholders: "[WhatsApp number]" and "[email]" are not final (README:
- * "Remove the number +92 300 2249456 from the live pages until Aamir
- * confirms"). POLICY_FILLS swaps them in one place once they are.
+ * Placeholders: "[WhatsApp number]" and "[email]" were not final (README:
+ * "Remove the number … from the live pages until Aamir confirms").
+ * POLICY_FILLS swaps them in, in one place, as each is confirmed. The owner
+ * confirmed the number on 2026-12-10 (+92 319 4742419, SUPPORT_WHATSAPP);
+ * [email] stays until an inbox is confirmed.
  */
 
-/** Values for the placeholders still in Aamir's files; empty until confirmed. */
-export const POLICY_FILLS: Record<string, string> = {};
+import { SUPPORT_WHATSAPP } from "./payments";
+
+/** Values for the placeholders in Aamir's files, filled as each is confirmed. */
+export const POLICY_FILLS: Record<string, string> = { "[WhatsApp number]": SUPPORT_WHATSAPP.display };
 
 export const PRIVACY_MD = `# Privacy Policy
 

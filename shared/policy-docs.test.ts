@@ -14,7 +14,7 @@
  */
 
 import assert from "node:assert/strict";
-import { CANCELLATION_DOC, CANCELLATION_MD, inlineRuns, plainText, PRIVACY_DOC, PRIVACY_MD, REFUND_DOC, REFUND_MD, type DocBlock, type PolicyDoc } from "./policy-docs";
+import { CANCELLATION_DOC, CANCELLATION_MD, inlineRuns, plainText, POLICY_FILLS, PRIVACY_DOC, PRIVACY_MD, REFUND_DOC, REFUND_MD, type DocBlock, type PolicyDoc } from "./policy-docs";
 
 const alnum = (s: string) => s.replace(/[^A-Za-z0-9]/g, "");
 
@@ -45,7 +45,9 @@ for (const [md, doc, points] of [
   assert.ok(md.includes(doc.headline.before + doc.headline.brush + doc.headline.after), doc.title);
   // the handoff's own labels are the only words that don't reach the page
   const labels = "Last updated" + "Page headline" + "brush-stroke phrase" + doc.headline.brush + "At a glance (top band)";
-  assert.equal(alnum(pageText(doc)).length, alnum(md).length - alnum(labels).length, `${doc.title}: words lost or added`);
+  // confirmed placeholders are swapped in (POLICY_FILLS), so compare with the filled text
+  const filled = Object.entries(POLICY_FILLS).reduce((t, [k, v]) => t.split(k).join(v), md as string);
+  assert.equal(alnum(pageText(doc)).length, alnum(filled).length - alnum(labels).length, `${doc.title}: words lost or added`);
   for (const s of doc.sections) for (const b of s.blocks) if (b.kind === "table") b.rows.forEach((r) => assert.equal(r.length, b.head.length, s.h));
 }
 

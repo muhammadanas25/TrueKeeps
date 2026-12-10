@@ -50,3 +50,20 @@ With the production build and a copy of the dev database:
 - Three reviews were published and ticked. The home page drew them between Occasions and the facts, with "See all reviews" going to /review.
 - Step 3 with a Photo cover: Adjust opened the sheet (330 px phone, 440 px desktop). Zoom and drag saved `coverFrame`; Escape left it unchanged.
 - Nothing was wider than the screen, there were no console errors, and `shared/announcement.test.ts` passes.
+
+## Update, 2026-12-10: WhatsApp logo colour, footer policies, new support number
+
+- **WhatsApp logo.** Now the official full-colour form: a white glyph on a
+  WhatsApp-green (#25D366) circle. Before, it took the colour of the text
+  around it. The owner asked for "the true colour of WhatsApp, not
+  blended", and the green circle reads on the indigo bars, white pages and
+  Rose buttons alike.
+- **Footer policies.** Shipping, Cancellations, Refunds & reprints and
+  Privacy moved from the bottom bar into the Support column, under "Contact
+  us". On a phone they had fallen under the sticky "Start my album" bar.
+  The bottom bar keeps the copyright and Instagram.
+- **Support number.** It is now +92 319 4742419 (`SUPPORT_WHATSAPP`, used by
+  the site, emails, customer messages and the Help buttons). The policy
+  pages' "[WhatsApp number]" placeholder is filled with it (POLICY_FILLS),
+  now that the owner has confirmed a number. [email] stays until an inbox
+  is confirmed.

@@ -32,7 +32,8 @@ export const BANK_DETAILS = {
 } as const;
 
 /** WhatsApp for payment screenshots and help, as people read it and as wa.me needs it. */
-export const SUPPORT_WHATSAPP = { display: "+92 300 2249456", digits: "923002249456" } as const;
+// owner, 2026-12-10: the new support number, used everywhere (site, emails, messages, policies)
+export const SUPPORT_WHATSAPP = { display: "+92 319 4742419", digits: "923194742419" } as const;
 
 /** A WhatsApp link that opens a chat with us, the message already typed. */
 /**

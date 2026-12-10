@@ -20,7 +20,7 @@ const v: MessageVars = {
   amount: "Rs 6,490",
   bankDetails: "Bank: X\nIBAN: PK00",
   payBy: "Sunday 30 November",
-  ourWhatsapp: "+92 300 2249456",
+  ourWhatsapp: "+92 319 4742419",
 };
 
 // the owner's words, exactly (28 Nov 2026)
@@ -32,7 +32,7 @@ assert.equal(
 assert.ok(fillMessage(DEFAULT_MESSAGES.confirm.body, v).startsWith("Hey Sara!\n\nYour order TK-8F2KQ7 is confirmed ✅"));
 assert.ok(fillMessage(DEFAULT_MESSAGES.review.body, v).includes("please leave us a quick review: https://thetruekeeps.com/review?order=TK-8F2KQ7"));
 const bank = fillMessage(DEFAULT_MESSAGES.bank.body, v);
-for (const part of ["Rs 6,490", "Bank: X\nIBAN: PK00", "until Sunday 30 November", "WhatsApp at +92 300 2249456"]) assert.ok(bank.includes(part), part);
+for (const part of ["Rs 6,490", "Bank: X\nIBAN: PK00", "until Sunday 30 November", "WhatsApp at +92 319 4742419"]) assert.ok(bank.includes(part), part);
 for (const k of ["bank", "confirm", "shipped", "review"] as const) {
   const all = fillMessage(DEFAULT_MESSAGES[k].body, v) + fillMessage(DEFAULT_MESSAGES[k].subject, v);
   assert.ok(!/\[(Name|Order ID|Amount|Bank details|Pay by|Our WhatsApp|Courier|Tracking link|Review link)\]/.test(all), `${k} left a bracket`);

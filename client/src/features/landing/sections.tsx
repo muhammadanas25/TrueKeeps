@@ -610,7 +610,9 @@ export function StickyCTA({ href = BUILDER_PATH }: { href?: string }) {
 
 /**
  * Footer (website copy v1, section 3): three link columns and a bottom bar
- * with the policies and Instagram. Only links that lead somewhere real:
+ * with the copyright and Instagram. The policies sit in the Support column
+ * under "Contact us" (owner, 2026-12-10: on a phone they fell to the very
+ * bottom, under the sticky "Start my album" bar). Only links that lead somewhere real:
  * "About us" and "Privacy" join once those pages exist; "Contact us" is
  * WhatsApp, the one contact the business answers today.
  */
@@ -627,6 +629,10 @@ export function Footer() {
         { label: "Prices", href: "/photo-books" },
         { label: "FAQs", href: "/questions" },
         { label: "Contact us", href: `https://wa.me/${SUPPORT_WHATSAPP.digits}`, external: true },
+        { label: "Shipping", href: "/policies/shipping" },
+        { label: "Cancellations", href: "/policies/cancellation" },
+        { label: "Refunds & reprints", href: "/policies/refund-and-reprint" },
+        { label: "Privacy", href: "/policies/privacy" },
       ],
     },
     {
@@ -639,7 +645,6 @@ export function Footer() {
       ],
     },
   ];
-  const policyName: Record<string, string> = { shipping: "Shipping", cancellation: "Cancellations", "refund-and-reprint": "Refunds & reprints", privacy: "Privacy" };
   return (
     <footer className="lp-footer">
       <div className="lp-wrap">
@@ -670,16 +675,9 @@ export function Footer() {
           <span suppressHydrationWarning>
             © {new Date().getFullYear()} {SITE.name}. Made in Pakistan.
           </span>
-          <nav className="lp-footer-legal" aria-label="Policies">
-            {["shipping", "cancellation", "refund-and-reprint", "privacy"].map((slug) => (
-              <Link href={`/policies/${slug}`} key={slug}>
-                {policyName[slug]}
-              </Link>
-            ))}
-            <a className="lp-footer-ig" href={INSTAGRAM.url} target="_blank" rel="noreferrer" aria-label={`Instagram ${INSTAGRAM.handle}`}>
-              <Instagram size={18} aria-hidden="true" />
-            </a>
-          </nav>
+          <a className="lp-footer-ig" href={INSTAGRAM.url} target="_blank" rel="noreferrer" aria-label={`Instagram ${INSTAGRAM.handle}`}>
+            <Instagram size={18} aria-hidden="true" />
+          </a>
         </div>
       </div>
     </footer>
