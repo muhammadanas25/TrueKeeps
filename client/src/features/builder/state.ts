@@ -18,6 +18,12 @@
  * (the screens are cooperative and always patch valid shapes) plus a
  * `reset`; screen transitions are ordinary patches of `screen`.
  *
+ * Printable words: every patch passes through printablePatch, which takes
+ * out of the title, the date line and the captions any emoji the print has
+ * no picture for (shared/emoji-printable.ts, ADR 039). Every box those words
+ * are typed in patches through `set`, so a refused emoji never appears, and
+ * the customer is told once in a toast.
+ *
  * Persistence: debounced snapshot to localStorage. Photos are stored by
  * server URL; their in-browser copies live in upload/previews.ts, because
  * those die with the tab. A photo that hadn't reached the server when the
@@ -30,6 +36,8 @@ import { DEFAULT_FINISH, type FinishId } from "@shared/pricing";
 import { normalizeMediaUrl } from "@shared/media";
 import type { EdgeId, FontId } from "./looks";
 import { DEFAULT_PAIR } from "@shared/fonts";
+import { printableText } from "@shared/emoji-printable";
+import { toast } from "@/hooks/use-toast";
 import { LAYOUT_SLOTS, placement, type BookPage, type BuilderPhoto, type CoverStyleId, type DensityId, type PageFrame, type PageLayoutId, type Placement } from "./data";
 
 export type BuilderScreen =
@@ -220,6 +228,51 @@ export function trackRemovals(before: BookPage[], after: BookPage[], removed: st
     if (!now.has(id) && !out.includes(id)) out.push(id);
   });
   return out;
+}
+
+/**
+ * The patch with emoji the print can't draw taken out of the title, the date
+ * line and the page captions, and how many went. Unchanged values keep their
+ * identity (the same pages array, the same page objects), so the reducer's
+ * "pages changed" check and React's re-render checks see no difference.
+ */
+export function printablePatch(patch: Partial<BuilderState>): { patch: Partial<BuilderState>; removed: number } {
+  let removed = 0;
+  let out = patch;
+  const clean = (v: string) => {
+    const r = printableText(v);
+    removed += r.removed;
+    return r.text;
+  };
+  if (typeof patch.title === "string") {
+    const t = clean(patch.title);
+    if (t !== patch.title) out = { ...out, title: t };
+  }
+  if (typeof patch.subtitle === "string") {
+    const t = clean(patch.subtitle);
+    if (t !== patch.subtitle) out = { ...out, subtitle: t };
+  }
+  if (patch.pages) {
+    let changed = false;
+    const pages = patch.pages.map((p) => {
+      if (!p.caption) return p;
+      const c = clean(p.caption);
+      if (c === p.caption) return p;
+      changed = true;
+      return { ...p, caption: c };
+    });
+    if (changed) out = { ...out, pages };
+  }
+  return { patch: out, removed };
+}
+
+/** When the customer was last told an emoji can't print, so a held key doesn't stack toasts. */
+let lastEmojiNotice = 0;
+function tellEmojiRefused(): void {
+  const now = Date.now();
+  if (now - lastEmojiNotice < 5000) return;
+  lastEmojiNotice = now;
+  toast({ title: "That emoji can't be printed", description: "We left it out. Most other emoji print as you see them." });
 }
 
 function reducer(state: BuilderState, action: BuilderAction): BuilderState {
@@ -437,7 +490,11 @@ export function useBuilderState(initial?: Partial<BuilderState>) {
     };
   }, []);
 
-  const set = (patch: Partial<BuilderState>) => dispatch({ type: "patch", patch });
+  const set = (patch: Partial<BuilderState>) => {
+    const p = printablePatch(patch);
+    if (p.removed) tellEmojiRefused();
+    dispatch({ type: "patch", patch: p.patch });
+  };
   const updatePhotos = (update: (photos: BuilderPhoto[]) => BuilderPhoto[]) => dispatch({ type: "photos", update });
   const reset = () => {
     try {

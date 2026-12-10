@@ -52,6 +52,7 @@ import { pairById } from "./fonts";
 import { FACE_LOADERS } from "./cover-metrics/faces";
 import { METRIC_CHARS, type FaceMetrics } from "./cover-metrics/types";
 import { SPINE_THICK_IN, SPINE_THIN_IN } from "./spine";
+import { EMOJI_ADVANCE_EM, splitEmoji, textUnits } from "./emoji";
 
 /** The cover is 12 in square. */
 export const COVER_IN = 12;
@@ -184,18 +185,26 @@ function kernOf(face: FaceMetrics): Map<string, number> {
 
 /**
  * The width of `text` in points at `sizePt`, from the metrics table: each
- * letter's advance plus the kerning between neighbours. A character outside
- * the table (an emoji, Urdu) counts as 0.55 em, about an average letter.
+ * letter's advance plus the kerning between neighbours. An emoji counts as
+ * the room the print gives its picture (EMOJI_ADVANCE_EM, shared/emoji.ts),
+ * however many code points it is made of; any other character outside the
+ * table (Urdu) counts as 0.55 em, about an average letter.
  */
 export function textWidthPt(face: FaceMetrics, text: string, sizePt: number): number {
   const kern = kernOf(face);
   let units = 0;
-  let prev = "";
-  for (const ch of text) {
-    const i = CHAR_INDEX.get(ch);
-    units += i === undefined ? face.upm * 0.55 : face.adv[i]!;
-    if (prev) units += kern.get(prev + ch) ?? 0;
-    prev = ch;
+  for (const run of splitEmoji(text)) {
+    if (run.emoji) {
+      units += face.upm * EMOJI_ADVANCE_EM;
+      continue;
+    }
+    let prev = "";
+    for (const ch of run.text) {
+      const i = CHAR_INDEX.get(ch);
+      units += i === undefined ? face.upm * 0.55 : face.adv[i]!;
+      if (prev) units += kern.get(prev + ch) ?? 0;
+      prev = ch;
+    }
   }
   return (units / face.upm) * sizePt;
 }
@@ -265,7 +274,8 @@ function breakWide(tokens: Token[], maxW: number, width: (s: string) => number):
     }
     let piece = "";
     let glue = t.glue;
-    for (const ch of t.text) {
+    // by letters, an emoji staying whole (shared/emoji.ts textUnits)
+    for (const ch of textUnits(t.text)) {
       if (piece !== "" && width(piece + ch) > maxW + EPS) {
         out.push({ text: piece, glue });
         piece = "";

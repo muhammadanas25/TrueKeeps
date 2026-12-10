@@ -58,6 +58,7 @@ import type { PairId } from "@shared/fonts";
 import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { PATTERN_COVER_UNITS, PATTERN_PLATE, patternById, type CoverPattern } from "@shared/patterns";
 import { CAPTION_SIZE } from "../../client/src/features/builder/data";
+import { emojiHeight, emojiLine, emojiText, emojiWidth, loadEmoji, type EmojiImages } from "./emoji";
 import { mediaStore } from "../media";
 import { printFonts, type PrintFonts } from "./fonts";
 import { renderSlot, type PrintManifest } from "./render";
@@ -188,6 +189,7 @@ export async function composeInterior(doc: BuilderDocument, manifest: PrintManif
   let lowDpi = 0;
   let missing = 0;
   const fonts = await printFonts(pdf, doc.fontId);
+  const emo = await loadEmoji([doc.title, doc.subtitle, ...doc.pages.map((p) => p.caption)]);
 
   // Write as we go: PDFKit streams finished objects to the file, so memory stays flat.
   const file = streamTo(pdf, path);
@@ -200,12 +202,12 @@ export async function composeInterior(doc: BuilderDocument, manifest: PrintManif
     if (page.layout === "title") {
       const title = doc.title || "";
       pdf.fillColor(theme.ink).font(fonts.head).fontSize(W * 0.07);
-      pdf.text(title, B + W * 0.1, B + H * 0.38, { width: W * 0.8, align: "center" });
+      emojiText(pdf, emo, title, B + W * 0.1, B + H * 0.38, { width: W * 0.8, align: "center" });
       const below = pdf.y + H * 0.02;
       pdf.rect(B + W / 2 - W * 0.07, below, W * 0.14, 2).fill(theme.accent);
       if (doc.subtitle) {
         pdf.fillColor(theme.ink).opacity(0.65).font(fonts.label).fontSize(W * 0.03);
-        pdf.text(doc.subtitle.toUpperCase(), B + W * 0.1, below + H * 0.03, { width: W * 0.8, align: "center", characterSpacing: W * 0.003 });
+        emojiText(pdf, emo, doc.subtitle.toUpperCase(), B + W * 0.1, below + H * 0.03, { width: W * 0.8, align: "center", characterSpacing: W * 0.003 });
         pdf.opacity(1);
       }
       continue;
@@ -259,15 +261,15 @@ export async function composeInterior(doc: BuilderDocument, manifest: PrintManif
       const size = W * (doc.fontId === "script" ? 0.03 : CAPTION_SIZE);
       pdf.font(fonts.body).fontSize(size);
       if (page.layout === "full") {
-        const tw = Math.min(pdf.widthOfString(caption) + size * 2, W * 0.86);
+        const tw = Math.min(emojiWidth(pdf, caption) + size * 2, W * 0.86);
         const y = B + H * 0.93 - size * 1.6;
         pdf.save().fillColor(theme.page).opacity(0.88).roundedRect(B + (W - tw) / 2, y, tw, size * 1.6, size * 0.8).fill().restore();
-        pdf.fillColor(theme.ink).text(caption, B + (W - tw) / 2, y + size * 0.3, { width: tw, align: "center", lineBreak: false, ellipsis: true });
+        emojiText(pdf.fillColor(theme.ink), emo, caption, B + (W - tw) / 2, y + size * 0.3, { width: tw, align: "center", lineBreak: false, ellipsis: true });
       } else if (page.layout === "grid") {
         // the band the page's photos made room for (captionFrames): 86% down to the foot
-        pdf.fillColor(theme.ink).text(caption, B + W * 0.08, B + H * 0.9, { width: W * 0.84, height: H * 0.07, align: "center", ellipsis: true });
+        emojiText(pdf.fillColor(theme.ink), emo, caption, B + W * 0.08, B + H * 0.9, { width: W * 0.84, height: H * 0.07, align: "center", ellipsis: true });
       } else {
-        pdf.fillColor(theme.ink).text(caption, B + W * 0.075, B + H * 0.937, { width: W * 0.85, align: "center", lineBreak: false, ellipsis: true });
+        emojiText(pdf.fillColor(theme.ink), emo, caption, B + W * 0.075, B + H * 0.937, { width: W * 0.85, align: "center", lineBreak: false, ellipsis: true });
       }
     }
   }
@@ -373,30 +375,30 @@ async function coverPhoto(manifest: PrintManifest, wIn: number, hIn: number, doc
  * `maxW` wide. The title steps down in size until it is two lines at most;
  * the line under it wraps rather than being cut (spec section 7: never "...").
  */
-function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: ReturnType<typeof bookTheme>, W: number, cx: number, cy: number, maxW = W * 0.5) {
+function coverWords(pdf: Pdf, emo: EmojiImages, doc: BuilderDocument, fonts: PrintFonts, theme: ReturnType<typeof bookTheme>, W: number, cx: number, cy: number, maxW = W * 0.5) {
   const title = (doc.title || "").trim();
   const sub = (doc.subtitle ?? "").trim();
   let size = W * (doc.fontId === "script" ? 0.07 : 0.054);
   const titleFont = fonts.head;
   pdf.font(titleFont).fontSize(size);
-  while (title && pdf.heightOfString(title, { width: maxW, align: "center" }) > size * 2.5 && size > W * 0.03) {
+  while (title && emojiHeight(pdf, title, { width: maxW, align: "center" }) > size * 2.5 && size > W * 0.03) {
     size *= 0.94;
     pdf.fontSize(size);
   }
-  const titleH = title ? pdf.heightOfString(title, { width: maxW, align: "center" }) : 0;
+  const titleH = title ? emojiHeight(pdf, title, { width: maxW, align: "center" }) : 0;
   const subSize = size / 1.618;
   const gap = size * 0.4;
   pdf.font(fonts.body).fontSize(subSize);
-  const subH = sub ? pdf.heightOfString(sub, { width: maxW, align: "center" }) : 0;
+  const subH = sub ? emojiHeight(pdf, sub, { width: maxW, align: "center" }) : 0;
   const total = titleH + (sub ? gap + subH : 0);
   let y = cy - total / 2;
   if (title) {
-    pdf.fillColor(theme.ink).font(titleFont).fontSize(size).text(title, cx - maxW / 2, y, { width: maxW, align: "center" });
+    emojiText(pdf.fillColor(theme.ink).font(titleFont).fontSize(size), emo, title, cx - maxW / 2, y, { width: maxW, align: "center" });
     y += titleH;
   }
   if (sub) {
     y += gap;
-    pdf.fillColor(theme.ink).font(fonts.body).fontSize(subSize).text(sub, cx - maxW / 2, y, { width: maxW, align: "center" });
+    emojiText(pdf.fillColor(theme.ink).font(fonts.body).fontSize(subSize), emo, sub, cx - maxW / 2, y, { width: maxW, align: "center" });
   }
 }
 
@@ -406,12 +408,12 @@ function coverWords(pdf: Pdf, doc: BuilderDocument, fonts: PrintFonts, theme: Re
  * layout gives, never wrapped again here. `ox`, `oy` are the trim's top-left
  * corner on this page, in points.
  */
-function drawCoverBlock(pdf: Pdf, block: CoverBlock, font: string, faces: CoverFaces, ink: string, ox: number, oy: number) {
+function drawCoverBlock(pdf: Pdf, emo: EmojiImages, block: CoverBlock, font: string, faces: CoverFaces, ink: string, ox: number, oy: number) {
   const face = block.role === "head" ? faces.head : faces.body;
   pdf.font(font).fontSize(block.sizePt).fillColor(ink);
   block.lines.forEach((line, i) => {
-    const w = pdf.widthOfString(line);
-    pdf.text(line, ox + block.centerX * PT_PER_IN - w / 2, oy + baselineIn(block, i, face) * PT_PER_IN, { lineBreak: false, baseline: "alphabetic" });
+    const w = emojiWidth(pdf, line);
+    emojiLine(pdf, emo, line, ox + block.centerX * PT_PER_IN - w / 2, oy + baselineIn(block, i, face) * PT_PER_IN);
   });
 }
 
@@ -449,6 +451,7 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
   const style = doc.coverStyle;
   const fonts = await printFonts(pdf, doc.fontId);
   const faces = await loadCoverFaces(doc.fontId);
+  const emo = await loadEmoji([doc.title, doc.subtitle]);
   const pair = doc.fontId as PairId;
   const kind = coverKind(style);
   const title = doc.title ?? "";
@@ -466,12 +469,12 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
     if (kind === "minimal") await photoAt(MINIMAL_PHOTO);
     if (faces) {
       const L = layoutFront(kind, pair, title, date, faces);
-      if (L.title) drawCoverBlock(pdf, L.title, fonts.head, faces, theme.ink, B, B);
-      if (L.date) drawCoverBlock(pdf, L.date, fonts.body, faces, theme.ink, B, B);
+      if (L.title) drawCoverBlock(pdf, emo, L.title, fonts.head, faces, theme.ink, B, B);
+      if (L.date) drawCoverBlock(pdf, emo, L.date, fonts.body, faces, theme.ink, B, B);
     } else {
       // a retired font: its own words, on the spec's centre line and width
       const spec = FRONT_TEXT[kind];
-      coverWords(pdf, doc, fonts, theme, W, B + W / 2, B + spec.centerY * inch, spec.boxW * inch);
+      coverWords(pdf, emo, doc, fonts, theme, W, B + W / 2, B + spec.centerY * inch, spec.boxW * inch);
     }
   } else if (style === "moment") {
     const img = await coverPhoto(manifest, PHOTO_COVER_PHOTO.w, PHOTO_COVER_PHOTO.h, doc);
@@ -481,7 +484,7 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
     const pat = patternById(doc.coverPattern);
     const P = PATTERN_PLATE;
     pdf.rect(B + P.x * W, B + P.y * H, P.w * W, P.h * H).fill(pat.plate);
-    coverWords(pdf, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H);
+    coverWords(pdf, emo, doc, fonts, { ...theme, ink: pat.ink, accent: pat.ink }, W, B + (P.x + P.w / 2) * W, B + (P.y + P.h / 2) * H);
   } else {
     // older styles (Full photo, Framed, Split, Truekeeps Design): as before
     if (manifest.cover) {
@@ -497,8 +500,8 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
       const size = W * 0.054;
       pdf.save().fillColor("#000000").opacity(0.35).rect(0, B + H * 0.72, W + 2 * B, H * 0.28 + B).fill().restore();
       pdf.fillColor("#FFFFFF").font(fonts.head).fontSize(size);
-      pdf.text(doc.title, B + W * 0.08, B + H * 0.78, { width: W * 0.84, align: "left" });
-      if (doc.subtitle) pdf.font(fonts.body).fontSize(size / 1.618).text(doc.subtitle, { width: W * 0.84 });
+      emojiText(pdf, emo, doc.title, B + W * 0.08, B + H * 0.78, { width: W * 0.84, align: "left" });
+      if (doc.subtitle) emojiText(pdf.font(fonts.body).fontSize(size / 1.618), emo, doc.subtitle, B + W * 0.08, pdf.y, { width: W * 0.84 });
     }
   }
 
@@ -513,9 +516,9 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
   const spinePage = spineBlank(pdf, H, B, spineIn * inch, backColour);
   if (faces) {
     const L = layoutSpine(kind, pair, title, date, spineIn, faces);
-    if (L.title) drawSpineRun(pdf, spinePage, spineIn, L.title, fonts.head, faces, spineInk);
-    if (L.date) drawSpineRun(pdf, spinePage, spineIn, L.date, fonts.body, faces, spineInk);
-  } else drawLegacySpine(pdf, spinePage, H, spineIn * inch, spineInk, title, fonts.head);
+    if (L.title) drawSpineRun(pdf, emo, spinePage, spineIn, L.title, fonts.head, faces, spineInk);
+    if (L.date) drawSpineRun(pdf, emo, spinePage, spineIn, L.date, fonts.body, faces, spineInk);
+  } else drawLegacySpine(pdf, emo, spinePage, H, spineIn * inch, spineInk, title, fonts.head);
 
   await file.end();
   return { pages: 3 };
@@ -543,11 +546,11 @@ function spineBlank(pdf: Pdf, H: number, B: number, S: number, ground: string): 
  * top, its baseline where spineBaselineX puts it (the line box centred across
  * the spine), as the preview's CSS places it.
  */
-function drawSpineRun(pdf: Pdf, at: { ox: number; oy: number }, spineIn: number, run: SpineRun, font: string, faces: CoverFaces, ink: string): void {
+function drawSpineRun(pdf: Pdf, emo: EmojiImages, at: { ox: number; oy: number }, spineIn: number, run: SpineRun, font: string, faces: CoverFaces, ink: string): void {
   const face = run.role === "head" ? faces.head : faces.body;
   pdf.save();
   pdf.translate(at.ox + spineBaselineX(spineIn, run, face) * PT_PER_IN, at.oy + run.start * PT_PER_IN).rotate(90);
-  pdf.font(font).fontSize(run.sizePt).fillColor(ink).text(run.text, 0, 0, { lineBreak: false, baseline: "alphabetic" });
+  emojiLine(pdf.font(font).fontSize(run.sizePt).fillColor(ink), emo, run.text, 0, 0);
   pdf.restore();
 }
 
@@ -556,24 +559,25 @@ function drawSpineRun(pdf: Pdf, at: { ox: number; oy: number }, spineIn: number,
  * title top to bottom, centred, at half the spine's width up to 20 pt, shrunk
  * to fit between 1 in clear ends, its capitals centred across the spine.
  */
-function drawLegacySpine(pdf: Pdf, at: { ox: number; oy: number }, H: number, S: number, ink: string, title: string, font: string): void {
+function drawLegacySpine(pdf: Pdf, emo: EmojiImages, at: { ox: number; oy: number }, H: number, S: number, ink: string, title: string, font: string): void {
   const text = title.trim();
   if (!text) return;
   const room = H - 2 * PT_PER_IN;
   let size = Math.min(S * 0.5, 20);
   pdf.font(font).fontSize(size);
-  const w = pdf.widthOfString(text);
+  const w = emojiWidth(pdf, text);
   if (w > room) {
     size *= room / w;
     pdf.fontSize(size);
   }
-  const width = pdf.widthOfString(text);
+  const width = emojiWidth(pdf, text);
   // pdfkit puts the baseline at y + ascender; centre the capitals on the axis
   const f = (pdf as unknown as { _font: { ascender: number; capHeight?: number } })._font;
   const asc = (f.ascender / 1000) * size;
   const cap = ((f.capHeight || f.ascender * 0.7) / 1000) * size;
   pdf.save();
   pdf.translate(at.ox + S / 2, at.oy + H / 2).rotate(90);
-  pdf.fillColor(ink).text(text, -width / 2, -asc + cap / 2, { lineBreak: false });
+  // the baseline is asc below the line top pdf.text would use (-asc + cap / 2)
+  emojiLine(pdf.fillColor(ink), emo, text, -width / 2, cap / 2);
   pdf.restore();
 }
