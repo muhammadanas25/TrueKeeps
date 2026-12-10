@@ -16,7 +16,7 @@
  *   GET  /api/admin/ops/team*, POST /api/admin/ops/team/invite*, PATCH /api/admin/ops/team/:userId*,
  *   POST /api/admin/ops/team/:userId/reset-2fa*
  *   GET  /api/admin/ops/audit*
- *   GET  /api/admin/ops/export/orders.csv*       (audited)
+ *   GET  /api/admin/ops/export/orders.csv*       (audited; ?from=&to= Pakistan days, or ?period=)
  *   GET  /api/admin/ops/messages/to-send         customer messages due and not sent (docs/adr/025)
  *   POST|DELETE /api/admin/ops/orders/:id/messages/:key   mark sent / undo (audited)
  *   GET|PUT /api/admin/ops/messages/templates*   the owner's words for the customer messages
@@ -68,6 +68,7 @@ import { asyncHandler, parse } from "./helpers";
 import { orderAffiliateInfo } from "./affiliates";
 import { DEFAULT_MESSAGES, MESSAGE_KEYS, MESSAGE_LABEL, markMessageSchema, messageTemplatesSchema, type MessageKey } from "@shared/messages";
 import { getTemplates, messagesForOrder, messagesToSend, TEMPLATES_SETTING } from "../notify/manual";
+import { exportRange } from "@shared/export-range";
 import { DEFAULT_PRINTER_TEMPLATE, PRINTER_TEMPLATE_SETTING, printerTemplateFrom, printerTemplateSchema } from "@shared/printer-message";
 import { storage } from "../storage";
 import { getPrintSettings, printSettingsSchema, PRINT_SETTINGS_KEY } from "../print/settings";
@@ -1048,16 +1049,35 @@ adminConsoleRouter.get(
   owner,
   asyncHandler(async (req, res) => {
     const db = requireOpsDb();
-    const r = periodRange(req.query.period ?? "90d");
-    const list = await db.select().from(orders).where(sql`${orders.createdAt} >= ${r.from} AND ${liveOnly(req)}`).orderBy(desc(orders.createdAt));
+    // custom dates (?from=2026-12-01&to=2026-12-10, Pakistan days, both
+    // included; shared/export-range.ts), else a period (default 90 days)
+    let r: { from: Date; to: Date };
+    let label: string;
+    if (req.query.from || req.query.to) {
+      const fromDay = String(req.query.from ?? "");
+      const toDay = String(req.query.to ?? "");
+      const range = exportRange(fromDay, toDay);
+      if (!range.ok) return res.status(400).json({ error: range.error });
+      r = range;
+      label = `${fromDay}-to-${toDay}`;
+    } else {
+      const p = periodRange(req.query.period ?? "90d");
+      r = { from: p.from, to: new Date(p.to.getTime() + 1) };
+      label = new Date().toISOString().slice(0, 10);
+    }
+    const list = await db
+      .select()
+      .from(orders)
+      .where(sql`${orders.createdAt} >= ${r.from} AND ${orders.createdAt} < ${r.to} AND ${liveOnly(req)}`)
+      .orderBy(desc(orders.createdAt));
     const head = ["order", "status", "created", "paid", "customer", "phone", "email", "city", "binding", "pages", "qty", "total_pkr", "payment", "courier", "tracking"];
     const lines = list.map((o) => {
       const a = o.shippingAddress as { fullName?: string; city?: string };
       return [o.orderNumber, o.status, o.createdAt, o.paidAt, a.fullName, o.contactPhone, o.contactEmail, a.city, o.binding, o.pageCount, o.qty, (o.totalMinor / 100).toFixed(0), o.paymentProvider, o.courier, o.trackingNumber].map(csvCell).join(",");
     });
-    void audit(req, "export.orders_csv", null, { rows: list.length, from: r.from.toISOString() });
+    void audit(req, "export.orders_csv", null, { rows: list.length, from: r.from.toISOString(), to: r.to.toISOString() });
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="truekeeps-orders-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="truekeeps-orders-${label}.csv"`);
     res.setHeader("Cache-Control", "no-store");
     res.send([head.join(","), ...lines].join("\n"));
   }),

@@ -83,3 +83,22 @@ After the owner's Shopify references:
   with a default).
 - MemStorage keeps its own per-day counter, so dev without a database
   behaves the same.
+
+## Update, 2026-12-10: orders CSV for any dates
+
+The owner asked to "select custom dates then print order csv". On the
+Orders page, Export CSV (Owner only) now opens a small panel:
+
+- From and To dates, both days included, read as Pakistan days, the same
+  clock as the order numbers (`shared/export-range.ts`, with tests)
+- quick picks: last 7, 30 and 90 days (90 is the default)
+- a Download button that says how many days the file covers
+
+The route takes `?from=YYYY-MM-DD&to=YYYY-MM-DD`:
+
+- It checks the range again on the server: at most two years, and To not
+  before From.
+- It names the file `truekeeps-orders-<from>-to-<to>.csv`.
+- It records both ends in the audit log.
+
+`?period=` still works for old links.

@@ -14,12 +14,17 @@
  *
  * Kept: search by order number, name, email, city or any 4+ digits of the
  * phone; tick rows to send paid orders to the printer together.
+ *
+ * Export CSV (Owner): a small menu with From and To dates, both included,
+ * in Pakistan days (owner, 2026-12-10: "select custom dates then print
+ * order csv"); quick picks for the last 7, 30 and 90 days.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Search, X } from "lucide-react";
+import { Download, Search, X } from "lucide-react";
+import { DEFAULT_EXPORT_DAYS, exportRange, pktDay } from "@shared/export-range";
 import { adminFetch, useAdminQuery, type OrderList, type OrderRow, type StaffMe, type TodayStrip } from "../api";
 import { ago, day, lookOf, money, placed } from "../format";
 import { ErrorNote, Loading, StatusPill, TagChip } from "../parts";
@@ -141,9 +146,7 @@ export function OrdersPage({ me }: { me: StaffMe }) {
           <input type="checkbox" checked={test} onChange={(e) => pick(setTest)(e.target.checked)} /> Include test orders
         </label>
         {me.role === "admin" ? (
-          <a className="oc-btn" href={`/api/admin/ops/export/orders.csv?period=90d${test ? "&test=1" : ""}`}>
-            Export CSV (90 days)
-          </a>
+          <ExportCsv test={test} />
         ) : null}
       </div>
 
@@ -402,6 +405,58 @@ export function OrdersPage({ me }: { me: StaffMe }) {
 }
 
 /** Today at a glance: six numbers, each with the one hint that matters. */
+/** "Export CSV": pick From and To (Pakistan days, both included), then download. */
+function ExportCsv({ test }: { test: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState(() => pktDay(new Date(), DEFAULT_EXPORT_DAYS - 1));
+  const [to, setTo] = useState(() => pktDay());
+  const range = exportRange(from, to);
+  const today = pktDay();
+  const quick = (days: number) => {
+    setFrom(pktDay(new Date(), days - 1));
+    setTo(today);
+  };
+  const href = `/api/admin/ops/export/orders.csv?from=${from}&to=${to}${test ? "&test=1" : ""}`;
+  return (
+    <div className="oc-menu" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button type="button" className="oc-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((v) => !v)}>
+        <Download size={16} aria-hidden="true" /> Export CSV
+      </button>
+      {open ? (
+        <div role="dialog" aria-label="Export orders as CSV" className="oc-export">
+          <div className="oc-row" style={{ gap: 8 }}>
+            <label className="oc-field" style={{ flex: 1 }}>
+              From
+              <input type="date" value={from} max={today} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="oc-field" style={{ flex: 1 }}>
+              To
+              <input type="date" value={to} max={today} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+          <div className="oc-row" style={{ gap: 6 }}>
+            {[7, 30, 90].map((d) => (
+              <button key={d} type="button" className="oc-btn sm" onClick={() => quick(d)}>
+                Last {d} days
+              </button>
+            ))}
+          </div>
+          {range.ok ? (
+            <a className="oc-btn primary" href={href} onClick={() => setOpen(false)}>
+              Download CSV · {range.days} day{range.days === 1 ? "" : "s"}
+            </a>
+          ) : (
+            <span className="oc-small" role="alert" style={{ color: "#9E1F3B", fontWeight: 600 }}>
+              {range.error}
+            </span>
+          )}
+          <span className="oc-small">Orders placed on these days, Pakistan time{test ? ", test orders included" : ""}.</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function Today({ t }: { t: TodayStrip }) {
   const diff = t.ordersToday - t.ordersYesterday;
   const tiles: Array<{ label: string; value: string; hint: string; tone?: "bad" | "ok" }> = [
