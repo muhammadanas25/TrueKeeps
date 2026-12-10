@@ -19,14 +19,25 @@
 
 import { z } from "zod";
 
-export const MESSAGE_KEYS = ["bank", "confirm", "shipped", "review"] as const;
+export const MESSAGE_KEYS = ["bank", "confirm", "shipped", "review", "photos_ask", "photos_remind", "photos_ready"] as const;
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
+
+/**
+ * The messages every order's Messages card and the Overview list. The three
+ * photo messages (ADR 038) belong to an order only while it waits for sharper
+ * photos, so they live on its "Waiting for photos" card instead.
+ */
+export const ORDER_MESSAGE_KEYS = ["bank", "confirm", "shipped", "review"] as const satisfies readonly MessageKey[];
+export type PhotoMessageKey = Extract<MessageKey, "photos_ask" | "photos_remind" | "photos_ready">;
 
 export const MESSAGE_LABEL: Record<MessageKey, string> = {
   bank: "Bank transfer pending",
   confirm: "Order confirmed",
   shipped: "Shipped",
   review: "Ask for a review",
+  photos_ask: "Ask for sharper photos",
+  photos_remind: "Photos reminder",
+  photos_ready: "Updated album ready",
 };
 
 /** Hours a bank-transfer order waits before the Overview lists its reminder. */
@@ -41,6 +52,9 @@ export const MESSAGE_WHEN: Record<MessageKey, string> = {
   confirm: "Ready when the order is paid.",
   shipped: "Ready when the order is marked shipped with a tracking number.",
   review: `Ready ${REVIEW_AFTER_DAYS} days after the order is marked delivered.`,
+  photos_ask: "Emailed when staff ask for sharper photos. [Photos link] is the customer's own page for sending them.",
+  photos_remind: "Emailed by itself 2 days after asking, then once more at 4, until the customer replies.",
+  photos_ready: "Emailed when staff send the updated album for the customer to approve.",
 };
 
 export interface MessageTemplate {
@@ -78,10 +92,25 @@ export const DEFAULT_MESSAGES: MessageTemplates = {
       "If you loved it, please leave us a quick review: [Review link]\n\nIf anything was not right, just reply here. We want to know.\n\n" +
       "Thank you for trusting The Truekeeps with your memories 💛",
   },
+  // design canvas "Photo QA and re-approval flow" (owner, 2026-12-10)
+  photos_ask: {
+    subject: "A few photos for your TrueKeeps album [Order ID]",
+    body:
+      "Hi [Name], a few photos are too small to print sharp. Please send the originals here: [Photos link]\n\n" +
+      "No original? You can keep any photo as it is on the same page.\n\nThank you for trusting The Truekeeps with your memories 💛",
+  },
+  photos_remind: {
+    subject: "We're still waiting for [Photos count] for your album [Order ID]",
+    body: "Hi [Name], we're still waiting for [Photos count] for your album: [Photos link]\n\nThank you for trusting The Truekeeps with your memories 💛",
+  },
+  photos_ready: {
+    subject: "Your updated TrueKeeps album [Order ID] is ready to check",
+    body: "Hi [Name], your updated album is ready to check: [Photos link]\n\nOnce you approve it, we print it.\n\nThank you for trusting The Truekeeps with your memories 💛",
+  },
 };
 
 /** The words the editor offers to insert; each is filled in from the order. */
-export const PLACEHOLDERS = ["[Name]", "[Order ID]", "[Amount]", "[Bank details]", "[Pay by]", "[Our WhatsApp]", "[Courier]", "[Tracking ID]", "[Tracking link]", "[Review link]"] as const;
+export const PLACEHOLDERS = ["[Name]", "[Order ID]", "[Amount]", "[Bank details]", "[Pay by]", "[Our WhatsApp]", "[Courier]", "[Tracking ID]", "[Tracking link]", "[Review link]", "[Photos link]", "[Photos count]"] as const;
 
 export const messageTemplatesSchema = z.object(
   Object.fromEntries(
@@ -127,6 +156,10 @@ export interface MessageVars {
   payBy: string;
   /** our WhatsApp for payment screenshots */
   ourWhatsapp: string;
+  /** the customer's sharper-photos page, /photos/<token> (ADR 038) */
+  photosLink?: string;
+  /** "3 photos" */
+  photosCount?: string;
 }
 
 /** Fill in the [Brackets]. Unknown brackets are left as typed. */
@@ -143,8 +176,10 @@ export function fillMessage(text: string, v: MessageVars): string {
     "[Bank details]": v.bankDetails,
     "[Pay by]": v.payBy,
     "[Our WhatsApp]": v.ourWhatsapp,
+    "[Photos link]": v.photosLink ?? "[Photos link]",
+    "[Photos count]": v.photosCount ?? "[Photos count]",
   };
-  return text.replace(/\[(Name|Order ID|Courier|Tracking ID|Tracking link|Review link|Amount|Bank details|Pay by|Our WhatsApp)\]/g, (m) => map[m] ?? m);
+  return text.replace(/\[(Name|Order ID|Courier|Tracking ID|Tracking link|Review link|Amount|Bank details|Pay by|Our WhatsApp|Photos link|Photos count)\]/g, (m) => map[m] ?? m);
 }
 
 /** First name from the delivery address ("Sara Khan" → "Sara"). */
@@ -185,6 +220,8 @@ export function messageReady(key: MessageKey, o: { status: string; trackingNumbe
   if (key === "bank") return o.status === "pending_payment" && o.paymentProvider === "bank_transfer";
   if (key === "confirm") return ["paid", "in_production", "shipped", "delivered"].includes(o.status);
   if (key === "shipped") return ["shipped", "delivered"].includes(o.status);
+  // the photo messages are ready only on the order's "Waiting for photos" card
+  if (key === "photos_ask" || key === "photos_remind" || key === "photos_ready") return false;
   return o.status === "delivered" && deliveredAt !== null && now.getTime() - deliveredAt.getTime() >= REVIEW_AFTER_DAYS * DAY;
 }
 

@@ -219,6 +219,11 @@ export interface OrderDetail {
   /** flagged = photos the customer kept after the low-quality warning (refund policy) */
   book: { pages: number; photos: number; flagged?: number };
   /** every photo spot measured with the customer's rule; the blurry ones listed (server/print/check.ts, ADR 036) */
+  /** asking for sharper photos, and the book's versions (ADR 038); null when never asked */
+  photos: {
+    request: PhotoRequestView | null;
+    versions: Array<{ version: number; note: string | null; createdAt: string }>;
+  } | null;
   printCheck: { blurry: Array<{ spot: string; inches: { w: number; h: number }; px: { w: number; h: number } | null; dpi: number }>; fine: number; warned: boolean } | null;
   events: Array<{ id: string; kind: string; actor: string; fromStatus: string | null; toStatus: string | null; note: string | null; createdAt: string }>;
   printJobs: PrintJob[];
@@ -269,4 +274,23 @@ export interface ToSendRow {
   whatsappUrl: string | null;
   mailtoUrl: string;
   text: string;
+}
+
+/** One "Ask for sharper photos" round, as the order page shows it (server/photo-requests.ts adminPhotoView). */
+export interface PhotoRequestView {
+  state: "waiting" | "received" | "review" | "approved" | "kept" | "as_is";
+  link: string;
+  askedAt: string;
+  askedBy: string | null;
+  remindersSent: number;
+  nextReminderAt: string | null;
+  receivedAt: string | null;
+  sentAt: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  hasDraft: boolean;
+  draftBy: string | null;
+  draftAt: string | null;
+  spots: Array<{ key: string; where: "cover" | number; slot: number; of?: number; dpi: number; answer: "waiting" | "kept" | "new"; px?: { w: number; h: number } }>;
+  messages: Array<{ key: string; label: string; subject: string; text: string; whatsappUrl: string | null; mailtoUrl: string }>;
 }

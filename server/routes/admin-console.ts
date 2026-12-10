@@ -72,6 +72,7 @@ import { DEFAULT_PRINTER_TEMPLATE, PRINTER_TEMPLATE_SETTING, printerTemplateFrom
 import { storage } from "../storage";
 import { getPrintSettings, printSettingsSchema, PRINT_SETTINGS_KEY } from "../print/settings";
 import { printCheck, type PrintCheck } from "../print/check";
+import { adminPhotoView } from "../photo-requests";
 import type { BuilderDocument } from "@shared/document";
 
 /** The order's print check, or null for a book this code can't read (an old or damaged snapshot). */
@@ -121,7 +122,8 @@ async function latestJobs(db: OpsDb, orderIds: string[]): Promise<Map<string, Pr
   return out;
 }
 
-const deliverBy = (o: Pick<Order, "paidAt">) => (o.paidAt ? new Date(o.paidAt.getTime() + DELIVERY_PROMISE_DAYS * DAY) : null);
+/** The delivery promise, moved by any time the order waited for photos (ADR 038). */
+const deliverBy = (o: Pick<Order, "paidAt" | "heldMs">) => (o.paidAt ? new Date(o.paidAt.getTime() + DELIVERY_PROMISE_DAYS * DAY + (o.heldMs ?? 0)) : null);
 
 /* ── needs action ───────────────────────────────────────────────── */
 
@@ -500,6 +502,8 @@ adminConsoleRouter.get(
       book: { pages: doc.pages?.length ?? 0, photos: doc.photos?.length ?? 0, flagged: doc.flagged?.length ?? 0 },
       // every spot measured with the customer's own rule: the blurry ones listed (ADR 036)
       printCheck: safePrintCheck(documentSnapshot),
+      // asking for sharper photos and the book's versions (ADR 038)
+      photos: await adminPhotoView(order),
       events,
       printJobs: jobs,
       notifications: msgs.map((m) => ({ ...m, payload: undefined })),

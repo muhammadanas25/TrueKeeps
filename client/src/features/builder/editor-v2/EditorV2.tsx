@@ -47,7 +47,7 @@
  * through PageLookContext; this editor adds the inline-edit callbacks.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   BookOpen,
   Check,
@@ -131,7 +131,13 @@ export function EditorV2({
   onPreview,
   onOrder,
   onSwitchClassic,
+  staffBar,
 }: {
+  /**
+   * Staff editing an order's book (ADR 038): these buttons replace Preview,
+   * the menu and "Order book", and there is no price.
+   */
+  staffBar?: ReactNode;
   state: BuilderState;
   set: (patch: Partial<BuilderState>) => void;
   copy: CopyVoice;
@@ -942,6 +948,8 @@ export function EditorV2({
                 <Redo2 size={18} />
               </button>
             ) : null}
+            {staffBar ?? (
+            <>
             {!isMobile ? (
               <button className="tke-btn ghost" onClick={() => leave(onPreview)}>
                 <BookOpen size={16} /> Preview
@@ -978,6 +986,8 @@ export function EditorV2({
               <span>{isMobile ? "Order" : "Order book"}</span>
               <span className="tke-price">{formatPKR(q.totalMinor)}</span>
             </button>
+            </>
+            )}
           </div>
         </header>
 

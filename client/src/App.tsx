@@ -26,6 +26,10 @@ const Orders = lazy(() => import("@/pages/orders"));
 const Order = lazy(() => import("@/pages/order"));
 const AdminOrders = lazy(() => import("@/pages/admin-orders"));
 const AdminConsole = lazy(() => import("@/features/admin"));
+// staff editing an order's book: full screen, outside the admin shell (ADR 038)
+const StaffEditor = lazy(() => import("@/features/admin/StaffEditor"));
+// the customer's page for sharper photos and approving the update (ADR 038)
+const PhotoRequestPage = lazy(() => import("@/pages/photos"));
 const Partners = lazy(() => import("@/features/partners"));
 const ReviewPage = lazy(() => import("@/features/reviews"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -121,6 +125,7 @@ function Router() {
         <Route path="/create" component={Create} />
         {/* quiz-first builder — the primary "autopilot" path */}
         <Route path="/wizard" component={BookBuilder} />
+        <Route path="/photos/:token">{(p) => <PhotoRequestPage token={p.token} />}</Route>
         {/* The previous 6-step wizard had USD prices and a fake "Order placed"
             button; with real checkout live it would mislead customers, so the
             URL now goes to the real builder. */}
@@ -147,6 +152,7 @@ function Router() {
           <RedirectKeepingQuery to="/admin/reviews" />
         </Route>
         {/* the ops console (docs/adr/018): its own shell, staff only, second sign-in step */}
+        <Route path="/admin/edit/:id">{(p) => <StaffEditor id={p.id} />}</Route>
         <Route path="/admin" nest component={AdminConsole} />
         <Route component={NotFound} />
       </Switch>

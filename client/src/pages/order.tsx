@@ -33,7 +33,7 @@ export default function OrderPage() {
   const cancelled = params.get("cancelled") === "1";
   const key = ["/api/orders", id];
 
-  const q = useQuery<{ order: PublicOrder; events: OrderEvent[] }>({
+  const q = useQuery<{ order: PublicOrder; events: OrderEvent[]; photos?: { state: string; link: string } | null }>({
     queryKey: key,
     queryFn: () => getJSON(`/api/orders/${id}`),
     retry: false,
@@ -171,6 +171,18 @@ export default function OrderPage() {
               <RefreshCw size={15} /> I've paid — check again
             </button>
             {actionError ? <p className="bb-pay-error">{actionError}</p> : null}
+          </div>
+        ) : null}
+
+        {/* asked for sharper photos (ADR 038) */}
+        {q.data?.photos ? (
+          <div className="or-photos" role="status">
+            <span>{q.data.photos.state === "review" ? "Your updated album is ready to check." : q.data.photos.state === "received" ? "Thanks for the photos. We're updating your album." : "We need sharper copies of a few photos."}</span>
+            {q.data.photos.state !== "received" ? (
+              <Link href={q.data.photos.link} className="bb-btn bb-btn-primary">
+                {q.data.photos.state === "review" ? "Check and approve" : "Send photos"}
+              </Link>
+            ) : null}
           </div>
         ) : null}
 

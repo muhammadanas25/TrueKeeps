@@ -45,6 +45,7 @@ import { isElevatedStaff, requireStaff } from "../middleware/staff";
 import { loadOwnedProject } from "../middleware/ownership";
 import { orderLimiter, writeLimiter } from "../middleware/rate-limit";
 import { asyncHandler, parse } from "./helpers";
+import { openRequestIfAny } from "../photo-requests";
 
 export const ordersRouter = Router();
 
@@ -164,7 +165,13 @@ ordersRouter.get(
   asyncHandler(async (req, res) => {
     const order = await loadOwnedOrder(req, res);
     if (!order) return;
-    res.json({ order: publicOrder(order), events: customerEvents(await storage.listOrderEvents(order.id)) });
+    // asked for sharper photos (ADR 038): where to answer, while it waits
+    const ask = await openRequestIfAny(order.id);
+    res.json({
+      order: publicOrder(order),
+      events: customerEvents(await storage.listOrderEvents(order.id)),
+      photos: ask ? { state: ask.state, link: `/photos/${ask.token}` } : null,
+    });
   }),
 );
 
@@ -417,6 +424,10 @@ ordersRouter.patch(
       }
       if (body.status === "in_production" && !order.livemode) {
         return res.status(409).json({ error: "This is a test (sandbox) order — it must not be printed" });
+      }
+      // ADR 038: an order waiting for sharper photos doesn't print until the customer answers or staff choose "Print as is"
+      if (body.status === "in_production" && (await openRequestIfAny(order.id))) {
+        return res.status(409).json({ error: "This order is waiting for photos. Wait for the customer, or choose Print as is" });
       }
       updated = await storage.transitionOrder(
         order.id,

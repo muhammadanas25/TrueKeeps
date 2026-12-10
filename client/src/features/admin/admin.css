@@ -308,3 +308,19 @@
 .oc-cols > .side { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .oc-lines { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding-top: 10px; border-top: 1px solid var(--oc-line-soft); font-size: 13px; }
 .oc-lines .r { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* "Waiting for photos" (PhotoRequestCard, ADR 038) */
+.oc-ph-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 12px; }
+.oc-ph-facts dt { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--oc-muted); }
+.oc-ph-facts dd { margin: 2px 0 0; font-size: 14px; }
+.oc-ph-spots { list-style: none; margin: 0 0 12px; padding: 0; }
+.oc-ph-spots li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--oc-line-soft); font-size: 14px; }
+.oc-ph-ans { font-size: 13px; font-weight: 600; color: var(--oc-warn); }
+.oc-ph-ans.new { color: var(--oc-ok); }
+.oc-ph-ans.kept { color: var(--oc-muted); }
+.oc-ph-msgs { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.oc-ph-msg { padding: 10px 12px; border: 1px solid var(--oc-line-soft); border-radius: 10px; display: flex; flex-direction: column; gap: 8px; }
+.oc-ph-msg.due { border-color: #E2C98A; background: #FFFBEF; }
+.oc-ph-msg-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.oc-ph-text { margin: 0; white-space: pre-wrap; font: 13px/19px inherit; font-family: inherit; color: var(--oc-indigo); }
+.oc-ph-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--oc-indigo-soft); text-transform: uppercase; letter-spacing: .04em; }

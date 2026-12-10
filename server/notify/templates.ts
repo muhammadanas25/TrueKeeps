@@ -159,6 +159,14 @@ export function renderEmail(event: NotifyEvent, audience: Audience, v: Vars): Em
         [`${s(v.name)} (${s(v.email)}) passed the admin's second sign-in step${v.first ? " for the first time" : ""}.`, `IP ${s(v.ip)} · ${new Date(s(v.when)).toLocaleString("en-PK", { timeZone: "Asia/Karachi" })}`, "If this wasn't expected, remove them in Admin → Team now."],
         { href: `${config.appUrl}/admin/team`, label: "Open Team" },
       );
+    case "photos_received":
+      return make(`Photos: ${s(v.orderNumber)}`, `${test(v)}Customer replied about photos · ${s(v.orderNumber)}`, [s(v.what), "Open the order to update the book and send it for approval."], { href: s(v.adminUrl), label: "Open the order" });
+    case "photos_approved":
+      return make(`Approved: ${s(v.orderNumber)}`, `${test(v)}Updated album approved · ${s(v.orderNumber)}`, ["The customer approved the updated album. The print file is rebuilding; send it once it's ready."], { href: s(v.adminUrl), label: "Open the order" });
+    case "photos_asked":
+    case "photos_reminder":
+    case "photos_ready":
+      return null;
     case "daily_summary":
       return make(
         "Yesterday at TrueKeeps",
@@ -193,5 +201,14 @@ export function whatsappParams(event: NotifyEvent, audience: Audience, v: Vars):
       return [s(v.name), s(v.ip)];
     case "daily_summary":
       return [s(v.paidCount), s(v.revenue), s(v.actionCount)];
+    case "photos_asked":
+    case "photos_ready":
+      return c ? [s(v.firstName), s(v.orderNumber), s(v.photosLink)] : [s(v.orderNumber)];
+    case "photos_reminder":
+      return c ? [s(v.firstName), s(v.photosCount), s(v.photosLink)] : [s(v.orderNumber)];
+    case "photos_received":
+      return [s(v.orderNumber), s(v.what)];
+    case "photos_approved":
+      return [s(v.orderNumber)];
   }
 }

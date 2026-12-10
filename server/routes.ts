@@ -34,6 +34,7 @@ import { affiliatesRouter } from "./routes/affiliates";
 import { refAttach, refCapture } from "./affiliates/attribution";
 import { requireStaff } from "./middleware/staff";
 import rateLimit from "express-rate-limit";
+import { photoRequestsRouter } from "./routes/photo-requests";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Liveness probe — used by the hosting platform (Railway healthcheck)
@@ -59,6 +60,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.use(staffAuthRouter);
   app.use(adminConsoleRouter);
+  app.use(photoRequestsRouter);
   app.use(affiliatesRouter);
   app.use(collectRouter);
   app.use(whatsappWebhookRouter);

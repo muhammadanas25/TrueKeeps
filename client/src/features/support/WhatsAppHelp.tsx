@@ -90,7 +90,8 @@ export function WhatsAppHelpButton({ className = "" }: { className?: string }) {
 export function WhatsAppHelpFloating() {
   const [path] = useLocation();
   const href = useHelpHref();
-  if (path.startsWith("/wizard") || path.startsWith("/admin") || path.startsWith("/create")) return null;
+  // /photos has its own WhatsApp buttons at the bottom (ADR 038)
+  if (path.startsWith("/wizard") || path.startsWith("/admin") || path.startsWith("/create") || path.startsWith("/photos")) return null;
   return (
     <a className="wa-help-float" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Help on WhatsApp, ${SUPPORT_WHATSAPP.display}`}>
       <WhatsAppIcon size={20} />

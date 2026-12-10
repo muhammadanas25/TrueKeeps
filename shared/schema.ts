@@ -422,6 +422,11 @@ export const orders = pgTable(
     affiliateId: varchar("affiliate_id"),
     /** `link` (their link, within the window) | `admin` (set by hand, audited) */
     affiliateSource: text("affiliate_source"),
+    /**
+     * Time the order spent waiting for the customer's sharper photos (ADR 038),
+     * added to the delivery promise: the date moves while we wait.
+     */
+    heldMs: bigint("held_ms", { mode: "number" }).notNull().default(0),
     paidAt: ts("paid_at"),
     expiresAt: ts("expires_at"),
     createdAt: createdAt(),
@@ -457,6 +462,66 @@ export const orderEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("order_events_order_idx").on(t.orderId, t.createdAt)],
+);
+
+/**
+ * Asking a customer for sharper photos (ADR 038). One row per ask; at most
+ * one is open (waiting, received or review) per order, and while it is open
+ * the order does not print.
+ *
+ * The customer works from a private link (`token`, /photos/<token>): replaces
+ * or keeps each spot, then approves the album staff updated. `draft` is the
+ * staff's edited book; it becomes the order's documentSnapshot only when the
+ * customer approves it (the old one is kept in order_revisions).
+ */
+export const photoRequests = pgTable(
+  "photo_requests",
+  {
+    id: uuidPk(),
+    orderId: varchar("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** the customer's link; unguessable, 32 random bytes */
+    token: text("token").notNull(),
+    /** shared/photo-request.ts PHOTO_REQUEST_STATES */
+    state: text("state").notNull().default("waiting"),
+    /** the spots asked about: PhotoSpot[] */
+    spots: jsonb("spots").notNull(),
+    /** per spot key: the new photo, or kept as it is */
+    replies: jsonb("replies").notNull().default(sql`'{}'::jsonb`),
+    /** the staff's edited book (BuilderDocument), until the customer approves it */
+    draft: jsonb("draft"),
+    draftBy: text("draft_by"),
+    draftAt: ts("draft_at"),
+    askedBy: text("asked_by"),
+    askedAt: ts("asked_at").defaultNow().notNull(),
+    remindersSent: integer("reminders_sent").notNull().default(0),
+    nextReminderAt: ts("next_reminder_at"),
+    receivedAt: ts("received_at"),
+    sentAt: ts("sent_at"),
+    resolvedAt: ts("resolved_at"),
+    resolvedBy: text("resolved_by"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("photo_requests_token_unique").on(t.token), index("photo_requests_order_idx").on(t.orderId, t.createdAt), index("photo_requests_state_idx").on(t.state)],
+);
+
+/** Earlier versions of an order's book, kept when an updated one is approved (ADR 038). */
+export const orderRevisions = pgTable(
+  "order_revisions",
+  {
+    id: uuidPk(),
+    orderId: varchar("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** 1 = the book as first ordered */
+    version: integer("version").notNull(),
+    document: jsonb("document").notNull(),
+    /** how this version came to be approved */
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("order_revisions_order_version_unique").on(t.orderId, t.version)],
 );
 
 /**
@@ -1083,6 +1148,8 @@ export type UploadedPhoto = typeof uploadedPhotos.$inferSelect;
 export type UploadBatch = typeof uploadBatches.$inferSelect;
 export type NewUploadBatch = typeof uploadBatches.$inferInsert;
 export type Order = typeof orders.$inferSelect;
+export type PhotoRequest = typeof photoRequests.$inferSelect;
+export type OrderRevision = typeof orderRevisions.$inferSelect;
 export type NewOrder = typeof orders.$inferInsert;
 export type OrderEvent = typeof orderEvents.$inferSelect;
 export type NewOrderEvent = typeof orderEvents.$inferInsert;

@@ -1,0 +1,16 @@
+/* StaffEditor.tsx — the bar staff get in the editor (ADR 038) */
+.se-msg { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font: 15px/1.4 var(--font-body, Figtree, system-ui, sans-serif); color: #2A1E5C; }
+.se-bar { display: flex; align-items: center; gap: 8px; }
+.se-tag { padding: 4px 10px; border-radius: 999px; background: #2A1E5C; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.se-needs { position: relative; }
+.se-warn { color: #5C4200 !important; background: #FFF4D6 !important; }
+.se-pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: 300px; max-height: 70vh; overflow: auto; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(42,30,92,.18), 0 0 0 1px rgba(42,30,92,.06); display: flex; flex-direction: column; gap: 4px; }
+.se-pop > b { font-size: 13px; color: #2A1E5C; padding: 0 4px 4px; }
+.se-pop button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; text-align: left; cursor: pointer; color: #2A1E5C; }
+.se-pop button:hover { background: #F5F4F8; }
+.se-pop button small { display: block; font-size: 12px; color: #6B6585; }
+.se-pop .bad { font-size: 12px; font-weight: 700; color: #5C2A0B; white-space: nowrap; }
+.se-pop .ok { font-size: 12px; font-weight: 700; color: #1F5F4F; white-space: nowrap; }
+.se-pop p { margin: 6px 4px 0; font-size: 12px; color: #6B6585; }
+.se-sent { font-size: 13px; font-weight: 700; color: #1F5F4F; white-space: nowrap; }
+@media (max-width: 760px) { .se-tag { display: none; } }

@@ -27,7 +27,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { orderEvents, orderMessages, orders, type Order, type OrderMessage } from "@shared/schema";
 import {
   BANK_REMIND_AFTER_HOURS,
-  MESSAGE_KEYS,
+  ORDER_MESSAGE_KEYS,
   MESSAGE_LABEL,
   MESSAGE_WHEN,
   fillMessage,
@@ -37,6 +37,7 @@ import {
   templatesFrom,
   whatsappUrl,
   type MessageKey,
+  type PhotoMessageKey,
   type MessageTemplates,
 } from "@shared/messages";
 import { BANK_DETAILS, BANK_TRANSFER_PROVIDER, SUPPORT_WHATSAPP, whatsappLink } from "@shared/payments";
@@ -126,7 +127,7 @@ export async function messagesForOrder(db: OpsDb, o: Order, now = new Date()): P
   const [t, sentRows, times] = await Promise.all([getTemplates(), db.select().from(orderMessages).where(eq(orderMessages.orderId, o.id)), statusTimes(db, [o.id])]);
   const sent = new Map<string, OrderMessage>(sentRows.map((r) => [r.key, r]));
   const delivered = times.get(o.id)?.delivered ?? null;
-  return MESSAGE_KEYS.filter((key) => key !== "bank" || isBank(o)).map((key) => {
+  return ORDER_MESSAGE_KEYS.filter((key) => key !== "bank" || isBank(o)).map((key) => {
     const s = sent.get(key);
     return {
       ...buildMessage(key, o, t),
@@ -216,6 +217,44 @@ export async function customerEmailFor(key: AutoEmailKey, o: Order) {
     // the bank email's job is the screenshot, so WhatsApp is the button
     button: key === "bank" ? { href: whatsappLink(`Payment for order ${o.orderNumber}`), label: "Send the screenshot on WhatsApp" } : orderPage,
     link: key === "bank" ? orderPage : undefined,
+    testMode: !o.livemode,
+  });
+}
+
+/* ── sharper photos (ADR 038) ──────────────────────────────────── */
+
+/** What fills [Photos link] and [Photos count]. */
+export interface PhotoVars {
+  /** the customer's page, /photos/<token> */
+  photosLink: string;
+  /** spots still to answer, for the reminder */
+  count: number;
+}
+
+const photoVarsOf = (o: MsgOrder, p: PhotoVars) => {
+  const addr = o.shippingAddress as { fullName?: string } | null;
+  const contact = (o as Partial<Order>).contactName;
+  return { ...varsOf(o), name: firstNameOf(contact ?? addr?.fullName), photosLink: p.photosLink, photosCount: `${p.count} ${p.count === 1 ? "photo" : "photos"}` };
+};
+
+/** One photo message, filled in, with its WhatsApp and email links (the "Waiting for photos" card). */
+export async function photoMessage(key: PhotoMessageKey, o: MsgOrder, p: PhotoVars) {
+  const t = await getTemplates();
+  const v = photoVarsOf(o, p);
+  const text = fillMessage(t[key].body, v);
+  const subject = fillMessage(t[key].subject, v);
+  return { key, label: MESSAGE_LABEL[key], subject, text, whatsappUrl: whatsappUrl(phoneOf(o), text), mailtoUrl: mailtoUrl(o.contactEmail, subject, text) };
+}
+
+/** The automatic email for a photo message, in the owner's saved words, its button the customer's page. */
+export async function photoEmail(key: PhotoMessageKey, o: Order, p: PhotoVars) {
+  const t = await getTemplates();
+  const v = photoVarsOf(o, p);
+  return ownerWordsEmail({
+    subject: fillMessage(t[key].subject, v),
+    text: fillMessage(t[key].body, v),
+    reference: `Order ${o.orderNumber}`,
+    button: { href: p.photosLink, label: key === "photos_ready" ? "Check your album" : "Send your photos" },
     testMode: !o.livemode,
   });
 }

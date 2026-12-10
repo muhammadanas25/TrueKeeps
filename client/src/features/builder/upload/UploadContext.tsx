@@ -226,3 +226,32 @@ export function UploadProvider({
   const api = useMemo<UploadApi>(() => ({ addFiles, removePhoto, snapshot, progress }), [snapshot, progress]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
+
+/** Nothing uploading: what a book opened outside the builder sees. */
+const STILL: UploadApi = {
+  addFiles: async () => ({ added: 0, resumed: 0 }),
+  removePhoto: () => undefined,
+  snapshot: {
+    version: 0,
+    active: false,
+    displayPending: 0,
+    originalsPending: 0,
+    offline: false,
+    etaSeconds: null,
+    rejected: [],
+    duplicates: 0,
+    notices: { whatsapp: 0, screenshots: 0, dark: 0, small: 0 },
+    restored: null,
+    sentBytes: 0,
+  },
+  progress: { total: 0, inBook: 0, hdDone: 0, needRepick: 0, active: false, fraction: 1 },
+};
+
+/**
+ * For the editor opened by staff on an order's book (ADR 038): no uploads
+ * from inside the editor. New photos come through the customer's page, so
+ * every photo of an order arrives one way.
+ */
+export function NoUploadsProvider({ children }: { children: ReactNode }) {
+  return <Ctx.Provider value={STILL}>{children}</Ctx.Provider>;
+}

@@ -52,6 +52,12 @@ export const NOTIFY_EVENTS = [
   "payment_mismatch",
   "staff_sign_in",
   "daily_summary",
+  // sharper photos and re-approval (ADR 038)
+  "photos_asked",
+  "photos_reminder",
+  "photos_received",
+  "photos_ready",
+  "photos_approved",
 ] as const;
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number];
 
@@ -145,6 +151,41 @@ export const NOTIFY_EVENT_INFO: Record<NotifyEvent, NotifyEventInfo> = {
     customerCapable: false,
     defaults: { staffEmail: true, customerEmail: false, customerWhatsapp: false },
     whatsappParams: { staff: ["paid orders yesterday", "revenue yesterday", "orders needing action"], customer: [] },
+  },
+  photos_asked: {
+    label: "Sharper photos asked for",
+    description: "Customer: the \"Ask for sharper photos\" message, with their link to send them.",
+    customerCapable: true,
+    defaults: { staffEmail: false, customerEmail: true, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number"], customer: ["customer first name", "order number", "photos link"] },
+  },
+  photos_reminder: {
+    label: "Photos reminder (automatic)",
+    description: "Customer: a reminder 2 days after asking, and once more at 4, until they reply.",
+    customerCapable: true,
+    defaults: { staffEmail: false, customerEmail: true, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number"], customer: ["customer first name", "photos count", "photos link"] },
+  },
+  photos_received: {
+    label: "Customer replied about photos",
+    description: "Staff: the customer sent new photos or kept theirs. Open the order to update the book.",
+    customerCapable: false,
+    defaults: { staffEmail: true, customerEmail: false, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number", "what they did"], customer: [] },
+  },
+  photos_ready: {
+    label: "Updated album sent for approval",
+    description: "Customer: their updated album is ready to check and approve.",
+    customerCapable: true,
+    defaults: { staffEmail: false, customerEmail: true, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number"], customer: ["customer first name", "order number", "photos link"] },
+  },
+  photos_approved: {
+    label: "Customer approved the updated album",
+    description: "Staff: the update is approved and the print file is rebuilding.",
+    customerCapable: false,
+    defaults: { staffEmail: true, customerEmail: false, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number"], customer: [] },
   },
 };
 

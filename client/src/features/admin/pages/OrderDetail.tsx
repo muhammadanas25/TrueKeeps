@@ -38,6 +38,8 @@ import { adminFetch, useAdminQuery, type OrderDetail, type PrintJob, type StaffM
 import { day, lookOf, money, printTone, waLink, when } from "../format";
 import { ErrorNote, Loading, Pill, StatusPill, TagChip } from "../parts";
 import { MessagesCard } from "../Messages";
+import { PhotoRequestCard } from "../PhotoRequestCard";
+import { isOpen } from "@shared/photo-request";
 
 const STEPS = ["Placed", "Paid", "At printer", "Shipped", "Delivered"] as const;
 const STEP_OF: Partial<Record<OrderStatus, number>> = { pending_payment: 0, expired: 0, paid: 1, in_production: 2, shipped: 3, delivered: 4 };
@@ -78,6 +80,8 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const status = o.status as OrderStatus;
   const look = lookOf(status);
   const job = printJobs[0];
+  // asked for sharper photos and not answered yet: the order can't print (ADR 038)
+  const waitingPhotos = Boolean(q.data.photos?.request && isOpen(q.data.photos.request.state));
   const buyer = o.contactName ?? a.fullName;
   const addressText = [a.fullName, a.line1, a.line2, `${a.city}, ${a.province}${a.postalCode ? " " + a.postalCode : ""}`, a.phone, a.altPhone ? `Other number: ${a.altPhone}` : ""]
     .filter(Boolean)
@@ -148,6 +152,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const nb = q.data.neighbours;
   return (
     <BlurrySpots.Provider value={q.data.printCheck?.blurry.length ?? 0}>
+    <WaitingPhotos.Provider value={waitingPhotos}>
       <div className="oc-ohead">
         <Link href="/orders" className="oc-iconbtn" aria-label="Back to orders">
           <ArrowLeft size={18} aria-hidden />
@@ -214,15 +219,31 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
       </div>
       <p className="oc-sub oc-osub">
         Placed {when(o.createdAt)} · {bank ? "bank transfer" : o.paymentProvider === "safepay" ? "card" : o.paymentProvider} · {money(o.totalMinor)}
-        {o.deliverBy ? ` · deliver by ${day(o.deliverBy)}` : ""}
+        {waitingPhotos ? " · delivery date paused" : o.deliverBy ? ` · deliver by ${day(o.deliverBy)}` : ""}
       </p>
 
       {q.data.printCheck ? (
-        <PrintCheckCard check={q.data.printCheck} placedAt={o.createdAt} />
+        <PrintCheckCard
+          check={q.data.printCheck}
+          placedAt={o.createdAt}
+          // once per order: after the customer answered (or staff printed as is), don't ask again
+          canAsk={status === "paid" && !q.data.photos?.request}
+          busy={busy}
+          onAsk={() => void act(() => adminFetch(`/api/admin/ops/orders/${o.id}/photos/ask`, { method: "POST", body: {} }), "Asked. The customer is emailed their link; WhatsApp it too from the Photos card.")}
+        />
       ) : book.flagged ? (
         <p className="oc-note warn">
           {book.flagged} photo{book.flagged > 1 ? "s were" : " was"} flagged as likely to print soft, and the customer approved the book with {book.flagged > 1 ? "them" : "it"}. Under the refund policy that isn't a print fault.
         </p>
+      ) : null}
+      {q.data.photos ? (
+        <PhotoRequestCard
+          orderId={o.id}
+          photos={q.data.photos}
+          busy={busy}
+          onAsIs={() => void act(() => adminFetch(`/api/admin/ops/orders/${o.id}/photos/as-is`, { method: "POST", body: {} }), "Stopped waiting. The order can print as it is.")}
+          onSay={(tone, text) => setMsg({ tone, text })}
+        />
       ) : null}
       {msg ? (
         <p className={`oc-note ${msg.tone}`} role="status">
@@ -251,6 +272,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
                 void act(() => adminFetch(`/api/admin/orders/${o.id}/mark-paid`, { method: "POST", body: bankRef.trim() ? { reference: bankRef.trim() } : {} }), "Marked paid. Confirmation sent and print file started.");
             }}
             onDownload={download}
+            waitingPhotos={waitingPhotos}
           />
 
           <section className="oc-card" aria-labelledby="bk">
@@ -403,9 +425,13 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           {q.data.affiliate ? <AffiliateCard orderId={o.id} info={q.data.affiliate} onChanged={() => void qc.invalidateQueries({ queryKey: ["order", o.id] })} /> : null}
         </div>
       </div>
+    </WaitingPhotos.Provider>
     </BlurrySpots.Provider>
   );
 }
+
+/** The order waits for the customer's sharper photos: no "Send ZIP" anywhere (ADR 038). */
+const WaitingPhotos = createContext(false);
 
 /** How many spots of this order will print blurry: "Send ZIP" asks once when there are any. */
 const BlurrySpots = createContext(0);
@@ -419,7 +445,20 @@ const inch = (n: number) => String(Math.round(n * 10) / 10);
  * Print check (ADR 036): the spots that will print blurry, measured with the
  * same rule the customer saw on step 6, and how many others are fine.
  */
-function PrintCheckCard({ check, placedAt }: { check: NonNullable<OrderDetail["printCheck"]>; placedAt: string }) {
+function PrintCheckCard({
+  check,
+  placedAt,
+  canAsk,
+  busy,
+  onAsk,
+}: {
+  check: NonNullable<OrderDetail["printCheck"]>;
+  placedAt: string;
+  /** a paid order not already waiting for photos */
+  canAsk: boolean;
+  busy: boolean;
+  onAsk: () => void;
+}) {
   const n = check.blurry.length;
   if (!n) {
     return check.fine ? <p className="oc-small">Print check: all {check.fine} photo spots print sharp.</p> : null;
@@ -475,6 +514,18 @@ function PrintCheckCard({ check, placedAt }: { check: NonNullable<OrderDetail["p
           </tbody>
         </table>
       </div>
+      {canAsk ? (
+        <div className="oc-row">
+          <button
+            type="button"
+            className="oc-btn primary"
+            disabled={busy}
+            onClick={() => window.confirm(`Ask the customer for sharper copies of ${n} photo${n > 1 ? "s" : ""}? The order waits and won't print until they answer.`) && onAsk()}
+          >
+            Ask for sharper photos
+          </button>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -497,6 +548,8 @@ function NextStep(p: {
   onSaveTracking: () => void;
   onPaid: () => void;
   onDownload: (version: number, kind: string) => void;
+  /** waiting for the customer's sharper photos: nothing to send yet (ADR 038) */
+  waitingPhotos: boolean;
 }) {
   const { o, job, busy } = p;
   const status = o.status as OrderStatus;
@@ -534,6 +587,9 @@ function NextStep(p: {
       title = status === "expired" ? "The card payment never came" : "Waiting for the card payment";
       text = "Safepay confirms the payment by itself. Nothing to do yet.";
     }
+  } else if (status === "paid" && p.waitingPhotos) {
+    title = "Waiting for photos";
+    text = "We asked the customer for sharper photos. This order doesn't print until they answer, or you choose Print as is on the Photos card.";
   } else if (status === "paid") {
     title = "Next: send it to the printer";
     text = fileLine;
@@ -617,7 +673,7 @@ function NextStep(p: {
         {text}
       </p>
       {body}
-      {o.deliverBy && !closed && step! < 4 ? <p className="oc-small" style={{ margin: 0 }}>Promised by {day(o.deliverBy)}.</p> : null}
+      {o.deliverBy && !closed && step! < 4 && !p.waitingPhotos ? <p className="oc-small" style={{ margin: 0 }}>Promised by {day(o.deliverBy)}.</p> : null}
     </section>
   );
 }
@@ -626,6 +682,7 @@ function NextStep(p: {
 function PrinterButtons({ o, buyer, template, sheets, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; template: string; sheets?: number; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
   const order = { customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt };
   const blurry = useContext(BlurrySpots);
+  if (useContext(WaitingPhotos)) return <span className="oc-small">Waiting for photos: nothing to send yet.</span>;
   return (
     <SendToPrinter
       orderId={o.id}
