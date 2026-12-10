@@ -269,6 +269,8 @@ export async function createOrder(
   // 4a. bank transfer: no gateway; the customer gets the instructions by email too
   if (bank) {
     void sendBankTransferInstructions(order);
+    // and tell the team a new order is in, before any money (shared/ops.ts order_placed)
+    void notifyOrder("order_placed", order);
     return { order, checkoutUrl: null };
   }
 

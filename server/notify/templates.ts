@@ -109,6 +109,17 @@ export function renderEmail(event: NotifyEvent, audience: Audience, v: Vars): Em
     }
   }
   switch (event) {
+    case "order_placed":
+      return make(
+        `New order ${s(v.orderNumber)}: waiting for bank transfer`,
+        `${test(v)}New order ${s(v.orderNumber)} · ${s(v.total)} · bank transfer`,
+        [
+          `${s(v.firstName)} ordered "${s(v.title)}" · ${s(v.book)}`,
+          `Total ${s(v.total)} · ${s(v.city)}`,
+          "They have the bank details by email. When the money arrives, open the order and press Payment received.",
+        ],
+        { href: s(v.adminUrl), label: "Open the order" },
+      );
     case "order_paid":
       return make(
         `New order ${s(v.orderNumber)}`,
@@ -162,6 +173,8 @@ export function renderEmail(event: NotifyEvent, audience: Audience, v: Vars): Em
 export function whatsappParams(event: NotifyEvent, audience: Audience, v: Vars): string[] {
   const c = audience === "customer";
   switch (event) {
+    case "order_placed":
+      return [s(v.orderNumber), s(v.firstName), s(v.total)];
     case "order_paid":
       return c ? [s(v.firstName), s(v.orderNumber), s(v.orderUrl)] : [s(v.orderNumber), s(v.title), s(v.total)];
     case "print_ready":

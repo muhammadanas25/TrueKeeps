@@ -42,6 +42,7 @@ export const elevationLabel = (role: StaffRole) => (STAFF_ELEVATION_HOURS[role] 
 /* ── Notifications ──────────────────────────────────────────────── */
 
 export const NOTIFY_EVENTS = [
+  "order_placed",
   "order_paid",
   "print_ready",
   "print_failed",
@@ -71,6 +72,17 @@ export interface NotifyEventInfo {
 }
 
 export const NOTIFY_EVENT_INFO: Record<NotifyEvent, NotifyEventInfo> = {
+  // owner, 2026-12-10: "check if we are emailing for new order received". A
+  // bank-transfer order used to reach the team only once someone marked it
+  // paid; card orders are announced at payment ("New paid order") because
+  // most unpaid card checkouts are just people looking at the price.
+  order_placed: {
+    label: "New order, waiting for bank transfer",
+    description: "Staff: a bank-transfer order was placed. The customer already has the bank details by email. Mark it paid when the money arrives.",
+    customerCapable: false,
+    defaults: { staffEmail: true, customerEmail: false, customerWhatsapp: false },
+    whatsappParams: { staff: ["order number", "customer first name", "total"], customer: [] },
+  },
   order_paid: {
     label: "New paid order",
     description: "Staff: order number, book and total. Customer: order confirmation with a link to the order.",

@@ -235,6 +235,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           <NextStep
             o={o}
             buyer={buyer}
+            template={q.data.printerTemplate}
             job={job}
             busy={busy}
             courier={c}
@@ -298,7 +299,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
             </div>
           </section>
 
-          <PrintFiles o={o} buyer={buyer} jobs={printJobs} busy={busy} onRebuild={() => void rebuild()} onDownload={download} />
+          <PrintFiles o={o} buyer={buyer} template={q.data.printerTemplate} jobs={printJobs} busy={busy} onRebuild={() => void rebuild()} onDownload={download} />
 
           {q.data.messages?.length ? (
             <MessagesCard
@@ -482,6 +483,8 @@ function PrintCheckCard({ check, placedAt }: { check: NonNullable<OrderDetail["p
 function NextStep(p: {
   o: OrderDetail["order"];
   buyer: string;
+  /** the owner's printer message template */
+  template: string;
   job: PrintJob | undefined;
   busy: boolean;
   courier: string;
@@ -536,7 +539,7 @@ function NextStep(p: {
     text = fileLine;
     body = (
       <div className="oc-row">
-        {zip && job ? <PrinterButtons o={o} buyer={p.buyer} version={job.version} onDownload={() => p.onDownload(job.version, "jpegs")} /> : null}
+        {zip && job ? <PrinterButtons o={o} buyer={p.buyer} template={p.template} sheets={zip.sheets} version={job.version} onDownload={() => p.onDownload(job.version, "jpegs")} /> : null}
         <button className="oc-btn primary lg" disabled={busy || !o.livemode} title={!o.livemode ? "A test order must not be printed" : undefined} onClick={() => p.onMove("in_production", "Sent to the printer")}>
           Mark sent to printer
         </button>
@@ -620,7 +623,7 @@ function NextStep(p: {
 }
 
 /** "Send ZIP" and "Send message" for this order (SendToPrinter.tsx), with its file name and printer message. */
-function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
+function PrinterButtons({ o, buyer, template, sheets, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; template: string; sheets?: number; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
   const order = { customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt };
   const blurry = useContext(BlurrySpots);
   return (
@@ -628,7 +631,7 @@ function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetai
       orderId={o.id}
       version={version}
       fileName={printFileName({ ...order, kind: "jpegs", version, ext: ".zip" })}
-      message={printerMessage({ ...order, finish: o.finish })}
+      message={printerMessage({ ...order, finish: o.finish, pageCount: o.pageCount, sheets, qty: o.qty, binding: o.binding }, template)}
       onDownload={onDownload}
       size={size}
       blurry={blurry}
@@ -637,7 +640,7 @@ function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetai
 }
 
 /** The print files of the latest version, downloads named for the customer. */
-function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderDetail["order"]; buyer: string; jobs: PrintJob[]; busy: boolean; onRebuild: () => void; onDownload: (v: number, k: string) => void }) {
+function PrintFiles({ o, buyer, template, jobs, busy, onRebuild, onDownload }: { o: OrderDetail["order"]; buyer: string; template: string; jobs: PrintJob[]; busy: boolean; onRebuild: () => void; onDownload: (v: number, k: string) => void }) {
   const job = jobs[0];
   const status = o.status as OrderStatus;
   const [pr, prTone] = printTone(job?.state, job?.problems?.length ?? 0);
@@ -689,7 +692,7 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
                 </div>
               </div>
               <div className="oc-row">
-                {f.kind === "jpegs" ? <PrinterButtons o={o} buyer={buyer} version={job.version} onDownload={() => onDownload(job.version, f.kind)} size="sm" /> : null}
+                {f.kind === "jpegs" ? <PrinterButtons o={o} buyer={buyer} template={template} sheets={f.sheets} version={job.version} onDownload={() => onDownload(job.version, f.kind)} size="sm" /> : null}
                 <button className="oc-btn sm" onClick={() => onDownload(job.version, f.kind)}>
                   <Download size={14} aria-hidden /> Download
                 </button>

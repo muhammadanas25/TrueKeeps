@@ -68,6 +68,7 @@ import { asyncHandler, parse } from "./helpers";
 import { orderAffiliateInfo } from "./affiliates";
 import { DEFAULT_MESSAGES, MESSAGE_KEYS, MESSAGE_LABEL, markMessageSchema, messageTemplatesSchema, type MessageKey } from "@shared/messages";
 import { getTemplates, messagesForOrder, messagesToSend, TEMPLATES_SETTING } from "../notify/manual";
+import { DEFAULT_PRINTER_TEMPLATE, PRINTER_TEMPLATE_SETTING, printerTemplateFrom, printerTemplateSchema } from "@shared/printer-message";
 import { storage } from "../storage";
 import { getPrintSettings, printSettingsSchema, PRINT_SETTINGS_KEY } from "../print/settings";
 import { printCheck, type PrintCheck } from "../print/check";
@@ -511,6 +512,8 @@ adminConsoleRouter.get(
       canSeeMoney: isOwner(req),
       // the arrows by the order number: the orders just above and below in the All list
       neighbours: await neighboursOf(db, order),
+      // the owner's printer message template; the page fills it in (shared/printer-message.ts)
+      printerTemplate: printerTemplateFrom(await storage.getSetting(PRINTER_TEMPLATE_SETTING)),
       // tags the team already uses, offered under "Add a tag"
       knownTags: (await rows<{ tag: string }>(db, sql`SELECT t AS tag FROM orders, unnest(tags) AS t GROUP BY t ORDER BY count(*) DESC, t LIMIT 12`)).map((r) => r.tag),
     });
@@ -1211,6 +1214,27 @@ adminConsoleRouter.put(
     await storage.setSetting(TEMPLATES_SETTING, body, req.staff?.userId ?? null);
     void audit(req, "messages.templates", { type: "setting", id: TEMPLATES_SETTING }, {});
     res.json({ templates: await getTemplates() });
+  }),
+);
+
+/** The owner's message to the printer (Admin › Notifications › Customer messages › Message to printer). */
+adminConsoleRouter.get(
+  "/api/admin/ops/messages/printer",
+  owner,
+  asyncHandler(async (_req, res) => {
+    res.json({ template: printerTemplateFrom(await storage.getSetting(PRINTER_TEMPLATE_SETTING)), default: DEFAULT_PRINTER_TEMPLATE });
+  }),
+);
+
+adminConsoleRouter.put(
+  "/api/admin/ops/messages/printer",
+  owner,
+  asyncHandler(async (req, res) => {
+    const body = parse(printerTemplateSchema, req.body, res);
+    if (!body) return;
+    await storage.setSetting(PRINTER_TEMPLATE_SETTING, body.template, req.staff?.userId ?? null);
+    void audit(req, "messages.printer", { type: "setting", id: PRINTER_TEMPLATE_SETTING }, {});
+    res.json({ template: printerTemplateFrom(await storage.getSetting(PRINTER_TEMPLATE_SETTING)) });
   }),
 );
 

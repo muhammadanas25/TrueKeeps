@@ -18,6 +18,7 @@ import { adminFetch, useAdminQuery, type NotifyRule, type StaffMe } from "../api
 import { when } from "../format";
 import { ErrorNote, Kpi, Loading, Pill, Seg } from "../parts";
 import { CustomerMessages } from "./CustomerMessages";
+import { PrinterMessage } from "./PrinterMessage";
 
 type View = "alerts" | "messages" | "log";
 const VIEWS: ReadonlyArray<readonly [View, string]> = [
@@ -225,7 +226,12 @@ export function NotificationsPage({ me }: { me: StaffMe }) {
 
       {owner ? <Seg label="Notifications sections" value={view} options={VIEWS} onChange={setView} /> : null}
 
-      {show("messages") ? <CustomerMessages /> : null}
+      {show("messages") ? (
+        <>
+          <CustomerMessages />
+          <PrinterMessage />
+        </>
+      ) : null}
 
       {show("alerts") ? (
         <>

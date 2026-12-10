@@ -59,7 +59,7 @@ const envSchema = z.object({
 
   /** Email delivery (Resend when a key is set; console otherwise) */
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default("TrueKeeps <orders@thetruekeeps.com>"),
+  EMAIL_FROM: z.string().default("The Truekeeps <order@thetruekeeps.com>"),
   /** where replies to our emails go; unset = the From address */
   EMAIL_REPLY_TO: z.string().optional(),
 
@@ -122,6 +122,23 @@ if (isProd) {
   }
 }
 
+/** The name every email is sent under, as the website writes it (owner, 2026-12-10). */
+export const EMAIL_SENDER_NAME = "The Truekeeps";
+
+/**
+ * The From line for every email: always "The Truekeeps", whatever name
+ * EMAIL_FROM carries. On our own domain the address is always
+ * order@thetruekeeps.com (owner, 2026-12-10: "convert hello@ to order@"),
+ * so a Railway value still saying hello@ can't undo that; any other domain
+ * (a test sender) is kept as given. Resend sends from any address on a
+ * verified domain, so no DNS change is needed for the switch.
+ */
+export function emailSender(raw: string): string {
+  const addr = (raw.match(/<([^>]+)>/)?.[1] ?? raw).trim();
+  const own = /@thetruekeeps\.com$/i.test(addr);
+  return `${EMAIL_SENDER_NAME} <${own ? "order@thetruekeeps.com" : addr}>`;
+}
+
 export const config = {
   isProd,
   nodeEnv: env.NODE_ENV,
@@ -159,9 +176,7 @@ export const config = {
       : null,
   email: {
     resendApiKey: env.RESEND_API_KEY ?? null,
-    // Always sent as "TrueKeeps" (owner, 2026-11-22: the full name on emails),
-    // even when EMAIL_FROM is a bare address.
-    from: /</.test(env.EMAIL_FROM) ? env.EMAIL_FROM : `TrueKeeps <${env.EMAIL_FROM.trim()}>`,
+    from: emailSender(env.EMAIL_FROM),
     replyTo: env.EMAIL_REPLY_TO || null,
   },
   s3: {

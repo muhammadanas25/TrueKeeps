@@ -208,6 +208,8 @@ export interface OrderDetail {
   /** the orders above and below this one in the All list */
   neighbours?: { newer: { id: string; orderNumber: string } | null; older: { id: string; orderNumber: string } | null };
   /** tags the team already uses, most used first */
+  /** the owner's printer message template (shared/printer-message.ts) */
+  printerTemplate: string;
   knownTags?: string[];
   /** owner only: who is credited with the order and its commission lines (docs/adr/022) */
   affiliate?: {
