@@ -5,13 +5,12 @@
  * board A, approved: https://claude.ai/artifact/SBcLmPnj7rKsbi4xNpZ4vu).
  *
  * What: a menu button at the right of the landing nav (shown only where the
- * nav's links are hidden, 940 px and under) opens a white panel from the
- * right over the dimmed page. It holds:
- *  - the site: How it works, The album, Occasions, Prices, Reviews, Questions
- *  - Start my album
- *  - Your account: My albums, My orders, Account; Sign in for guests
- *  - Questions? WhatsApp us
- *  - the small print: Privacy, Shipping, Refunds, Cancellations
+ * nav's links are hidden, 1100 px and under) opens a white panel from the
+ * right over the dimmed page. It holds the same six links as the desktop top
+ * bar, and nothing else (owner, 2026-12-10: "in header and 3-line menu keep
+ * these options only"): How it works, Know your album, Occasions, Reviews,
+ * Privacy, FAQs. Below them, Start my album. Sign in and the account stay in
+ * the top bar (AccountMenu), and WhatsApp help is the floating Help button.
  *
  * Behaviour:
  *  1. Opening pushes a history entry, so the phone's Back button closes the
@@ -27,47 +26,27 @@
  *     blur, and a blurred parent would pin a fixed panel inside the nav bar.
  */
 
-import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { ChevronRight, Menu, X } from "lucide-react";
-import { SUPPORT_WHATSAPP } from "@shared/payments";
-import { useSession } from "@/features/auth/useSession";
 import { TKLogo } from "./primitives";
 
-const SignInSheet = lazy(() => import("@/features/auth/SignInSheet").then((m) => ({ default: m.SignInSheet })));
-
-/** The site's main links (the desktop nav's, plus Reviews and Questions). */
+/** The six links, the same as the desktop top bar's (sections.tsx Nav). */
 const SITE_LINKS: Array<[string, string]> = [
   ["How it works", "/#how"],
-  ["The album", "/#book"],
+  ["Know your album", "/#book"],
   ["Occasions", "/#occasions"],
-  ["Prices", "/photo-books"],
   ["Reviews", "/review"],
-  ["Questions", "/questions"],
-];
-
-const ACCOUNT_LINKS: Array<[string, string]> = [
-  ["My albums", "/books"],
-  ["My orders", "/orders"],
-  ["Account", "/account"],
-];
-
-const POLICY_LINKS: Array<[string, string]> = [
   ["Privacy", "/policies/privacy"],
-  ["Shipping", "/policies/shipping"],
-  ["Refunds", "/policies/refund-and-reprint"],
-  ["Cancellations", "/policies/cancellation"],
+  ["FAQs", "/questions"],
 ];
 
 const MARK = "tkMenu";
 
 export function MobileMenu({ startHref }: { startHref: string }) {
   const [open, setOpen] = useState(false);
-  const [signIn, setSignIn] = useState(false);
   const [, navigate] = useLocation();
-  const { user, isMember } = useSession();
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -185,40 +164,11 @@ export function MobileMenu({ startHref }: { startHref: string }) {
             <div className="lp-menu-main">{SITE_LINKS.map(([l, h]) => link(l, h, "lp-menu-link", <ChevronRight size={18} aria-hidden="true" />))}</div>
 
             {link("Start my album", startHref, "lp-btn lp-btn-main lp-menu-start")}
-
-            <div className="lp-menu-acct">
-              <span className="lp-menu-label">Your account</span>
-              {isMember && user ? (
-                <div className="lp-menu-tiles">{ACCOUNT_LINKS.map(([l, h]) => link(l, h, "lp-menu-tile"))}</div>
-              ) : (
-                <button
-                  type="button"
-                  className="lp-menu-tile lp-menu-signin"
-                  onClick={() => {
-                    close();
-                    setSignIn(true);
-                  }}
-                >
-                  Sign in to see your albums and orders
-                </button>
-              )}
-            </div>
-
-            <a className="lp-menu-wa" href={`https://wa.me/${SUPPORT_WHATSAPP.digits}`} target="_blank" rel="noreferrer">
-              <WhatsAppIcon size={20} /> Questions? WhatsApp us
-            </a>
-
-            <div className="lp-menu-small">{POLICY_LINKS.map(([l, h]) => link(l, h, ""))}</div>
           </nav>
         </div>,
           document.body,
         )
         : null}
-      {signIn ? (
-        <Suspense fallback={null}>
-          <SignInSheet intent="generic" onClose={() => setSignIn(false)} />
-        </Suspense>
-      ) : null}
     </>
   );
 }

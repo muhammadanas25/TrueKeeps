@@ -4,13 +4,18 @@
  * reviews, announcement bar, cover adjust", boards 1 and 2; docs/adr/035). The words come from Admin ›
  * Announcement bar through GET /api/announcement.
  *
- * Behaviour:
+ * Behaviour (owner, 2026-12-10: "use the 4 second loop, hide the arrows,
+ * keep it swipeable"):
  *  - No messages (the bar is off, or every message is off): nothing drawn.
  *  - One message: just the words, a link when it has one.
- *  - Several: Previous / Next arrows, and it moves on by itself every few
- *    seconds (the admin sets how many). It holds still while the pointer is
- *    over it, while it has keyboard focus, for a while after a touch, and
- *    while the tab is hidden, so nobody loses a message they're reading.
+ *  - Several: it moves on every 4 seconds (ANNOUNCEMENT_LOOP_SECONDS), with
+ *    no arrows. A sideways swipe (or a mouse drag) goes to the next or the
+ *    previous message; with the bar focused, the arrow keys do too. It holds
+ *    still while the pointer is over it, while it has focus, for a few
+ *    seconds after a touch, and while the tab is hidden.
+ *  - A swipe never also opens the message's link.
+ *  - The new message slides in from the side it was swiped from (no slide
+ *    for people who ask for less motion).
  *  - Phones: one line, cut with "…" if a message is long.
  *
  * It is drawn by Nav, so every public page has it; the album builder and the
@@ -18,45 +23,90 @@
  * isn't known at build time); it appears once the page has loaded.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { PublicAnnouncement } from "@shared/announcement";
+import { ANNOUNCEMENT_LOOP_SECONDS, type PublicAnnouncement } from "@shared/announcement";
+
+/** A sideways move this long, and longer than it is tall, is a swipe. */
+const SWIPE_PX = 40;
 
 export function AnnouncementBar() {
   const { data } = useQuery<PublicAnnouncement>({ queryKey: ["/api/announcement"], staleTime: 60_000 });
   const messages = data?.messages ?? [];
   const [i, setI] = useState(0);
   const [held, setHeld] = useState(false);
+  /** which side the current message came in from: 1 = next (from the right) */
+  const [dir, setDir] = useState<1 | -1>(1);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const touchTimer = useRef(0);
   const count = messages.length;
   const at = count ? i % count : 0;
 
-  // move on by itself, unless held or hidden
+  // move on by itself every 4 seconds, unless held or the tab is hidden
   useEffect(() => {
     if (count < 2 || held) return;
     const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") setI((n) => n + 1);
-    }, Math.max(3, data?.seconds ?? 6) * 1000);
+      if (document.visibilityState === "visible") {
+        setDir(1);
+        setI((n) => n + 1);
+      }
+    }, ANNOUNCEMENT_LOOP_SECONDS * 1000);
     return () => window.clearInterval(t);
-  }, [count, held, data?.seconds]);
+  }, [count, held]);
+  useEffect(() => () => window.clearTimeout(touchTimer.current), []);
 
   if (!count) return null;
   const m = messages[at];
-  const go = (d: number) => setI((n) => (((n + d) % count) + count) % count);
-  // a touch holds it for a few seconds, then it carries on
-  const touch = () => {
-    setHeld(true);
-    window.setTimeout(() => setHeld(false), 8000);
+  const go = (d: 1 | -1) => {
+    setDir(d);
+    setI((n) => (((n + d) % count) + count) % count);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (count < 2 || !e.isPrimary) return;
+    start.current = { x: e.clientX, y: e.clientY };
+    swiped.current = false;
+    if (e.pointerType !== "mouse") {
+      // a touch holds it for a few seconds, then it carries on
+      setHeld(true);
+      window.clearTimeout(touchTimer.current);
+      touchTimer.current = window.setTimeout(() => setHeld(false), 6000);
+    }
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const s0 = start.current;
+    start.current = null;
+    if (!s0) return;
+    const dx = e.clientX - s0.x;
+    const dy = e.clientY - s0.y;
+    if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy)) {
+      swiped.current = true;
+      go(dx < 0 ? 1 : -1);
+    }
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (count < 2) return;
+    if (e.key === "ArrowRight") go(1);
+    else if (e.key === "ArrowLeft") go(-1);
+  };
+  /** the click that ends a swipe doesn't open the link */
+  const onClickCapture = (e: React.MouseEvent) => {
+    if (swiped.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      swiped.current = false;
+    }
   };
 
   const words = m.href ? (
     m.href.startsWith("/") ? (
-      <Link href={m.href} className="lp-ann-text">
+      <Link href={m.href} className="lp-ann-text" draggable={false}>
         {m.text}
       </Link>
     ) : (
-      <a href={m.href} className="lp-ann-text" target="_blank" rel="noopener noreferrer">
+      <a href={m.href} className="lp-ann-text" target="_blank" rel="noopener noreferrer" draggable={false}>
         {m.text}
       </a>
     )
@@ -66,29 +116,25 @@ export function AnnouncementBar() {
 
   return (
     <div
-      className="lp-ann"
+      className={"lp-ann" + (count > 1 ? " can-swipe" : "")}
       role="region"
-      aria-label="Announcement"
+      aria-roledescription={count > 1 ? "carousel" : undefined}
+      aria-label={count > 1 ? `Announcement ${at + 1} of ${count}. Swipe, or use the arrow keys, for the others` : "Announcement"}
+      tabIndex={count > 1 ? 0 : undefined}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
-      onTouchStart={touch}
+      onPointerDown={onPointerDown}
+      onPointerUp={onPointerUp}
+      onPointerCancel={() => (start.current = null)}
+      onKeyDown={onKeyDown}
+      onClickCapture={onClickCapture}
     >
-      {count > 1 ? (
-        <button type="button" className="lp-ann-arrow" aria-label="Previous announcement" onClick={() => go(-1)}>
-          <ChevronLeft size={16} aria-hidden="true" />
-        </button>
-      ) : null}
-      {/* polite only when the visitor moves it; the timer changes stay quiet */}
-      <div className="lp-ann-slot" aria-live={held ? "polite" : "off"} key={m.id}>
+      {/* polite only while the visitor is moving it; the timer's changes stay quiet */}
+      <div className={"lp-ann-slot " + (dir === 1 ? "from-right" : "from-left")} aria-live={held ? "polite" : "off"} key={m.id + ":" + i}>
         {words}
       </div>
-      {count > 1 ? (
-        <button type="button" className="lp-ann-arrow" aria-label="Next announcement" onClick={() => go(1)}>
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      ) : null}
     </div>
   );
 }

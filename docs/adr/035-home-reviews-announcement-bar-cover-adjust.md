@@ -77,3 +77,15 @@ With the production build and a copy of the dev database:
   owner's words, "Hi Truekeeps! I need help with my order." (Aamir,
   2026-12-10). On an order page the order number follows on its own line.
   The book id and "Where: …" lines were dropped.
+
+## Update 2026-12-10: a fixed 4-second loop, no arrows, swipeable
+
+The owner asked: "use the 4 second loop, hide the arrows, keep it swipeable".
+
+- Every message shows for 4 seconds (`ANNOUNCEMENT_LOOP_SECONDS`). The admin's seconds setting is gone. A value saved before is still read and ignored.
+- No arrow buttons.
+- A sideways swipe, or a mouse drag, goes to the next or the previous message. Up and down still scroll the page (`touch-action: pan-y`). The click that ends a swipe never opens the message's link.
+- With the bar focused, the arrow keys do the same.
+- The new message slides in from the side it came from, with no slide for reduced motion.
+- It still holds while hovered, focused, just touched, or the tab is hidden.
+- Checked at 390 and 1440 px: changes at 4 and 8 seconds; swipes next and back with no page change; no arrows; no errors.

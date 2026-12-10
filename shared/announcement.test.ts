@@ -5,7 +5,8 @@
  *     that are on, in order, without their on/off flags
  *   - an unreadable stored value shows nothing (never a broken bar)
  *   - links: pages of this site and https:// addresses only
- *   - limits: 90 letters, 10 messages, 3 to 20 seconds
+ *   - limits: 90 letters, 10 messages; every message shows 4 seconds, and an
+ *     older saved "seconds" is still read and ignored
  *
  * Run:
  *   npx tsx shared/announcement.test.ts
@@ -21,7 +22,7 @@ const msgs = [
 ];
 
 assert.deepEqual(publicAnnouncement({ enabled: true, seconds: 6, messages: msgs }), {
-  seconds: 6,
+  seconds: 4,
   messages: [
     { id: "a", text: "Free delivery in Karachi", href: "/photo-books" },
     { id: "c", text: "Order by the 20th for Eid", href: null },
@@ -29,15 +30,15 @@ assert.deepEqual(publicAnnouncement({ enabled: true, seconds: 6, messages: msgs 
 });
 assert.deepEqual(publicAnnouncement({ enabled: false, seconds: 6, messages: msgs }).messages, [], "off: nothing");
 assert.deepEqual(publicAnnouncement(undefined).messages, [], "never saved: nothing");
-assert.deepEqual(publicAnnouncement({ enabled: true, seconds: 1, messages: msgs }).messages, [], "unreadable: nothing");
+assert.deepEqual(publicAnnouncement({ enabled: "yes", messages: msgs }).messages, [], "unreadable: nothing");
+assert.equal(publicAnnouncement({ enabled: true, messages: msgs }).seconds, 4, "no seconds saved: still 4");
 
 for (const ok of ["/photo-books", "/review#reviews", "/policies/privacy?x=1", "https://wa.me/923000000000"]) assert.ok(isSafeAnnouncementLink(ok), ok);
 for (const bad of ["javascript:alert(1)", "//evil.example", "http://plain.example", "photo-books", "/ with space", ""]) assert.ok(!isSafeAnnouncementLink(bad), bad);
 
 const parse = (patch: Record<string, unknown>) => announcementSchema.safeParse({ enabled: true, seconds: 6, messages: msgs, ...patch });
 assert.equal(parse({}).success, true);
-assert.equal(parse({ seconds: 2 }).success, false, "under 3 seconds");
-assert.equal(parse({ seconds: 21 }).success, false, "over 20 seconds");
+assert.equal(parse({ seconds: undefined }).success, true, "seconds no longer needed");
 assert.equal(parse({ messages: [{ id: "x", text: "a".repeat(91), href: null, on: true }] }).success, false, "over 90 letters");
 assert.equal(parse({ messages: [{ id: "x", text: "   ", href: null, on: true }] }).success, false, "empty");
 assert.equal(parse({ messages: [{ id: "x", text: "Hi", href: "javascript:alert(1)", on: true }] }).success, false, "unsafe link");

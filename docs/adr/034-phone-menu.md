@@ -40,3 +40,16 @@ With the production build:
 - Prices, How it works (scrolled to its section) and Privacy navigate. Back afterwards goes Prices → Home, with no stray steps.
 - At 1366 px, Reviews is in the top bar and the menu button is hidden.
 - No console errors.
+
+## Update 2026-12-10: the same six links everywhere
+
+The owner asked: "in header and 3-line menu keep these options only".
+
+- **The links:** How it works, Know your album (`/#book`), Occasions, Reviews, Privacy, FAQs. They are the same in the desktop top bar and the phone menu.
+- **Prices** left the top bar. Prices stay reachable from the home page and the footer.
+- **The phone menu** now holds those six links and Start my album, nothing else:
+  - Sign in and the account stay in the top bar (AccountMenu).
+  - WhatsApp help is the floating Help button.
+  - The policies are in the footer.
+- **Breakpoint:** six links need about 1100 px beside the logo and buttons, so they move into the menu at 1100 px and under (it was 940).
+- **Checked:** at 1440 and 1120 px the six links fit without touching the buttons. At 1024 the menu button shows. The phone menu lists exactly the six plus Start my album, and "Know your album" and "FAQs" land in the right place.

@@ -83,19 +83,20 @@ export function Nav() {
         </Link>
         <div className="lp-nav-links">
           {/* full paths: the nav also appears on /photo-books pages */}
+          {/* the owner's six (2026-12-10: "keep these options only"); the phone menu has the same */}
           <a href="/#how">How it works</a>
-          <a href="/#book">The album</a>
+          <a href="/#book">Know your album</a>
           <a href="/#occasions">Occasions</a>
-          <Link href="/photo-books">Prices</Link>
-          {/* owner, 2026-12-04 (canvas "Truekeeps: Phone menu") */}
           <Link href="/review">Reviews</Link>
+          <Link href="/policies/privacy">Privacy</Link>
+          <Link href="/questions">FAQs</Link>
         </div>
         <div className="lp-nav-cta">
           <AccountMenu signInClassName="lp-nav-signin" />
           <Link href={BUILDER_PATH} className="lp-btn lp-btn-main lp-btn-sm">
             Start my album
           </Link>
-          {/* the side drawer, where the links above are hidden (940 px and under) */}
+          {/* the side drawer, where the links above are hidden (1100 px and under) */}
           <MobileMenu startHref={BUILDER_PATH} />
         </div>
       </div>

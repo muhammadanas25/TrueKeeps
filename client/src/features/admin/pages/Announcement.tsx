@@ -5,7 +5,8 @@
  *
  * One form, saved with one button:
  *  - Show the bar: on or off for the whole bar.
- *  - Each message shows for N seconds (3 to 20), when there are several.
+ *  - Each message shows for 4 seconds when there are several (fixed;
+ *    owner, 2026-12-10), and visitors can swipe the bar.
  *  - The messages in order: the words (up to 90 letters, one line on a
  *    phone), an optional link (a page of this site starting with /, or an
  *    https:// address), its own on/off, move up / down, delete.
@@ -20,7 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import {
   ANNOUNCEMENT_MAX_MESSAGES,
-  ANNOUNCEMENT_SECONDS,
+  ANNOUNCEMENT_LOOP_SECONDS,
   ANNOUNCEMENT_TEXT_MAX,
   isSafeAnnouncementLink,
   type Announcement,
@@ -102,19 +103,7 @@ export function AnnouncementPage() {
             <input type="checkbox" checked={a.enabled} onChange={(e) => set({ enabled: e.target.checked })} style={{ width: 20, height: 20 }} />
             Show the bar
           </label>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
-            Each message shows for
-            <input
-              className="oc-input"
-              type="number"
-              min={ANNOUNCEMENT_SECONDS.min}
-              max={ANNOUNCEMENT_SECONDS.max}
-              value={a.seconds}
-              onChange={(e) => set({ seconds: Math.min(ANNOUNCEMENT_SECONDS.max, Math.max(ANNOUNCEMENT_SECONDS.min, Number(e.target.value) || ANNOUNCEMENT_SECONDS.default)) })}
-              style={{ width: 70 }}
-            />
-            seconds
-          </label>
+          <span className="oc-small">Each message shows for {ANNOUNCEMENT_LOOP_SECONDS} seconds. Visitors can swipe the bar to see the others.</span>
         </div>
         <div>
           <span className="oc-small" style={{ fontWeight: 700, letterSpacing: "0.06em" }}>

@@ -50,7 +50,6 @@ announcementRouter.put(
     await storage.setSetting(ANNOUNCEMENT_KEY, body, req.staff?.userId ?? null);
     void audit(req, "announcement.update", { type: "setting", id: ANNOUNCEMENT_KEY }, {
       enabled: body.enabled,
-      seconds: body.seconds,
       showing: body.messages.filter((m) => m.on).map((m) => m.text),
     });
     res.json(body);

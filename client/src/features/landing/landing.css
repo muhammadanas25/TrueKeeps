@@ -294,18 +294,23 @@ html.motion-ok .lp-divider:not(.in) { transform: scaleX(0); }
    with white words (owner, 2026-12-10: first "make it pink", then "use dark
    pink as we had"), above the top bar; it scrolls away while the top bar
    stays. White on Rose 600 is 4.9:1, as for the site's buttons. */
-.lp-ann.lp-ann { position: relative; z-index: 51; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 0 12px; background: var(--tk-rose-600); color: #fff; font-family: var(--font-body); font-size: 14px; line-height: 20px; }
+.lp-ann.lp-ann { position: relative; z-index: 51; min-height: 38px; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 0 16px; background: var(--tk-rose-600); color: #fff; font-family: var(--font-body); font-size: 14px; line-height: 20px; }
 .lp-ann .lp-ann-slot { min-width: 0; max-width: 760px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lp-ann .lp-ann-text { color: #fff; text-decoration: none; }
 .lp-ann a.lp-ann-text { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.55); text-underline-offset: 4px; }
 .lp-ann a.lp-ann-text:hover { text-decoration-color: currentColor; }
-.lp-ann .lp-ann-arrow { flex: none; width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
-.lp-ann .lp-ann-arrow:hover { background: rgba(255, 255, 255, 0.14); }
-.lp-ann :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.lp-ann :focus-visible, .lp-ann.lp-ann:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+/* swipeable when there are several: sideways drags are ours, up and down still scroll the page */
+.lp-ann.can-swipe { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.lp-ann.can-swipe:active { cursor: grabbing; }
+.lp-ann .lp-ann-slot.from-right { animation: lp-ann-in-r .35s cubic-bezier(0.16, 1, 0.3, 1); }
+.lp-ann .lp-ann-slot.from-left { animation: lp-ann-in-l .35s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes lp-ann-in-r { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes lp-ann-in-l { from { transform: translateX(-28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lp-ann .lp-ann-slot.from-right, .lp-ann .lp-ann-slot.from-left { animation: none; } }
 @media (max-width: 720px) {
-  .lp-ann.lp-ann { min-height: 40px; gap: 0; padding: 0 2px; font-size: 13px; justify-content: space-between; }
+  .lp-ann.lp-ann { min-height: 40px; padding: 0 14px; font-size: 13px; }
   .lp-ann .lp-ann-slot { flex: 1; }
-  .lp-ann .lp-ann-arrow { width: 40px; height: 40px; }
 }
 
 /* ── phone menu: the side drawer (MobileMenu.tsx; canvas "Truekeeps: Phone menu", A) ──
@@ -323,15 +328,7 @@ nav.lp-menu { position: absolute; top: 0; right: 0; bottom: 0; width: min(330px,
 .lp-menu .lp-menu-link:last-child { border-bottom: 0; }
 .lp-menu .lp-menu-link svg { color: #B9B2D6; }
 .lp-menu .lp-menu-start { margin-top: 16px; min-height: 50px; width: 100%; justify-content: center; }
-.lp-menu .lp-menu-acct { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
-.lp-menu .lp-menu-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #5A5370; }
-.lp-menu .lp-menu-tiles { display: flex; gap: 8px; }
-.lp-menu .lp-menu-tile { flex: 1; min-height: 44px; padding: 6px 8px; border: 0; border-radius: 12px; background: #F2EFFA; color: var(--heading); display: grid; place-items: center; text-align: center; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
-.lp-menu .lp-menu-wa { margin-top: 14px; min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--heading); text-decoration: none; }
-.lp-menu .lp-menu-wa svg { color: var(--action, #CA3A58); }
-.lp-menu .lp-menu-small { margin-top: auto; padding-top: 14px; border-top: 1px solid #F0EEF8; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
-.lp-menu .lp-menu-small a { min-height: 36px; display: inline-flex; align-items: center; color: #5A5370; text-decoration: none; }
-.lp-menu a:hover, .lp-menu .lp-menu-small a:hover { color: #CA3A58; }
+.lp-menu a.lp-menu-link:hover { color: #CA3A58; }
 @keyframes lp-menu-in { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes lp-menu-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
@@ -339,12 +336,16 @@ nav.lp-menu { position: absolute; top: 0; right: 0; bottom: 0; width: min(330px,
 }
 
 /* ── responsive ─────────────────────────────── */
+/* six top-bar links need about 1100 px beside the logo and the buttons;
+   narrower, they move into the side drawer (MobileMenu.tsx) */
+@media (max-width: 1100px) {
+  .lp-nav-links { display: none; }
+  .lp-nav .lp-menu-btn { display: grid; }
+}
 @media (max-width: 940px) {
   .lp-steps { grid-template-columns: 1fr; }
   .lp-occ-card { flex-basis: calc((100% - 24px) / 2); }
   .lp-footer .lp-wrap { grid-template-columns: 1fr 1fr; }
-  .lp-nav-links { display: none; }
-  .lp-nav .lp-menu-btn { display: grid; }
   /* Know your album wraps to one column here: facts use the full width */
   .lp-know-facts { max-width: none; }
 }

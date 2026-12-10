@@ -6,8 +6,8 @@
  * 1 to 3; Ops may edit it too; dark pink, Rose 600, at the owner's request).
  *
  * What: one settings value (app_settings key "announcement", so no
- * migration): the bar on or off, how many seconds each message shows, and
- * the messages in order, each with its words, an optional link, and its own
+ * migration): the bar on or off, and the messages in order (each shows for
+ * 4 seconds), each with its words, an optional link, and its own
  * on/off. Shared so the admin form and the server check the same limits.
  *
  * The public endpoint sends only what should show: nothing when the bar is
@@ -21,7 +21,12 @@ export const ANNOUNCEMENT_KEY = "announcement";
 /** Short enough for one line on a phone. */
 export const ANNOUNCEMENT_TEXT_MAX = 90;
 export const ANNOUNCEMENT_MAX_MESSAGES = 10;
-export const ANNOUNCEMENT_SECONDS = { min: 3, max: 20, default: 6 } as const;
+/**
+ * Every message shows for 4 seconds (owner, 2026-12-10: "use the 4 second
+ * loop"). It used to be a setting; a value saved then is still accepted and
+ * ignored.
+ */
+export const ANNOUNCEMENT_LOOP_SECONDS = 4;
 
 /**
  * A link is a page of this site ("/photo-books", "/review#reviews") or a
@@ -50,14 +55,15 @@ const message = z.object({
 /** The stored value, and the body of PUT /api/admin/announcement. */
 export const announcementSchema = z.object({
   enabled: z.boolean(),
-  seconds: z.number().int().min(ANNOUNCEMENT_SECONDS.min).max(ANNOUNCEMENT_SECONDS.max),
+  /** no longer set (the loop is fixed at 4 seconds); kept so older saved values still read */
+  seconds: z.number().int().min(1).max(60).optional(),
   messages: z.array(message).max(ANNOUNCEMENT_MAX_MESSAGES),
 });
 
 export type Announcement = z.infer<typeof announcementSchema>;
 export type AnnouncementMessage = Announcement["messages"][number];
 
-export const EMPTY_ANNOUNCEMENT: Announcement = { enabled: false, seconds: ANNOUNCEMENT_SECONDS.default, messages: [] };
+export const EMPTY_ANNOUNCEMENT: Announcement = { enabled: false, messages: [] };
 
 /** What GET /api/announcement sends: only what should show now. */
 export interface PublicAnnouncement {
@@ -70,7 +76,7 @@ export function publicAnnouncement(stored: unknown): PublicAnnouncement {
   const parsed = announcementSchema.safeParse(stored);
   const a = parsed.success ? parsed.data : EMPTY_ANNOUNCEMENT;
   return {
-    seconds: a.seconds,
+    seconds: ANNOUNCEMENT_LOOP_SECONDS,
     messages: a.enabled ? a.messages.filter((m) => m.on).map(({ id, text, href }) => ({ id, text, href })) : [],
   };
 }
