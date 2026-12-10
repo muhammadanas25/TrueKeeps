@@ -207,10 +207,11 @@ export function UploadScreen({
               <p className="up-status warn" role="status">
                 <Info size={17} />
                 <span>
+                  {/* ADR 036: the layout keeps these off full pages and the cover; anywhere big, the editor marks them */}
                   <b>
-                    {flags.size} {flags.size === 1 ? "photo" : "photos"} may print soft.
+                    {flags.size} small {flags.size === 1 ? "photo" : "photos"}.
                   </b>{" "}
-                  We'll keep {flags.size === 1 ? "it" : "them"} small in your album. You can also remove {flags.size === 1 ? "it" : "them"} and add a sharper copy.
+                  We'll print {flags.size === 1 ? "it" : "them"} small so {flags.size === 1 ? "it stays" : "they stay"} sharp. For bigger prints, add the original {flags.size === 1 ? "photo" : "photos"}.
                 </span>
               </p>
             ) : null}

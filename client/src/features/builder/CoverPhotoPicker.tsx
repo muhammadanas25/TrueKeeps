@@ -21,6 +21,14 @@ import { useEffect, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Ph } from "./book";
 import { autoCoverPhotoId, bookPhotos, type BookTheme, type BuilderPhoto, type CoverStyleId } from "./data";
+import { coverSpotInches, fitDpi, printsBlurry } from "./print";
+import { SpotMark } from "./PrintMarks";
+
+/** True when this photo, as it comes, will print blurry on this cover style (ADR 036). */
+export function blurryOnCover(p: BuilderPhoto | undefined, style: CoverStyleId): boolean {
+  const inches = coverSpotInches(style);
+  return Boolean(p && inches && printsBlurry(fitDpi(p, inches), inches));
+}
 
 /** Wider than this loses more than a quarter of itself on a square cover. */
 const WIDE = 4 / 3 + 0.01;
@@ -34,8 +42,11 @@ export function CoverPhotoRow({
   onOpen,
   onAdjust,
   compact = false,
+  blurry = false,
 }: {
   photo: BuilderPhoto | undefined;
+  /** the photo will print blurry on the cover (blurryOnCover, or framing included) */
+  blurry?: boolean;
   /** true when the customer picked it, false when it is ours */
   chosen: boolean;
   theme: BookTheme;
@@ -50,7 +61,7 @@ export function CoverPhotoRow({
       <button type="button" className="cp-row compact" onClick={onOpen}>
         <span className="cp-thumb">{photo ? <Ph photo={photo} theme={theme} showLabel={false} variant="thumb" /> : null}</span>
         <span className="cp-text">
-          Cover photo: <b>{chosen ? "your choice" : "our pick"}</b>
+          Cover photo: <b>{blurry ? "too small" : chosen ? "your choice" : "our pick"}</b>
         </span>
         <span className="cp-change">Change</span>
       </button>
@@ -61,7 +72,11 @@ export function CoverPhotoRow({
       <span className="cp-thumb">{photo ? <Ph photo={photo} theme={theme} showLabel={false} variant="thumb" /> : null}</span>
       <span className="cp-text">
         <b>Cover photo</b>
-        <span>{chosen ? "Chosen by you" : "We picked this one for you. Change it anytime."}</span>
+        {blurry ? (
+          <span className="cp-warn">Too small for the cover. It will print blurry.</span>
+        ) : (
+          <span>{chosen ? "Chosen by you" : "We picked this one for you. Change it anytime."}</span>
+        )}
       </span>
       <span className="cp-btns">
         {onAdjust ? (
@@ -155,10 +170,12 @@ export function CoverPhotoPicker({
                   </span>
                 ) : null}
                 {p.id === ours ? <span className="cp-ours">Our pick</span> : null}
+                {blurryOnCover(p, coverStyle) ? <SpotMark corner>Too small for the cover</SpotMark> : null}
               </button>
             );
           })}
         </div>
+        {shown.some((p) => blurryOnCover(p, coverStyle)) ? <p className="cp-blurnote">Marked photos will print blurry on the cover.</p> : null}
         <div className="cp-foot">
           <button type="button" className="cp-auto" onClick={() => onPick(null)}>
             Let us pick

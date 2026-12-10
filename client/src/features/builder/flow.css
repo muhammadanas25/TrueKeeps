@@ -430,3 +430,16 @@
   .rv-sheet.ca-sheet { max-width: 520px; }
   .ca-sheet .ca-stage { --pw: 440px; }
 }
+
+/* cover photo: "Too small for the cover" (ADR 036) */
+.cp-tile:has(.pm-corner) .cp-ours { bottom: auto; top: 5px; }
+.cp-blurnote { margin: 0 0 8px; font-size: 13px; color: #5C4200; }
+.cp-text .cp-warn { color: #5C4200; font-weight: 600; }
+
+/* step 6: "3 photos will print blurry", one row a spot with Fix (ADR 036) */
+.pv-soft.pv-blur { flex-direction: column; align-items: stretch; gap: 8px; }
+.pv-blur p { display: flex; gap: 8px; align-items: flex-start; margin: 0; }
+.pv-blur ul { list-style: none; margin: 0; padding: 0 0 0 24px; display: flex; flex-direction: column; gap: 6px; }
+.pv-blur li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
+.pv-blur li.more { font-weight: 400; }
+.pv-blur li button { background: none; border: 0; padding: 4px 0 4px 8px; min-height: 32px; font: inherit; font-weight: 700; color: #5C4200; text-decoration: underline; cursor: pointer; }

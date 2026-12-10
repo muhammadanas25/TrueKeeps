@@ -81,7 +81,8 @@ import { PageLookContext, usePageLook, type EdgeId, type FontId } from "../looks
 import { ENTRY_KEYS, pickEntry, restoreOriginal, snapshotBook } from "../original";
 import { LeaveEditorSheet, RevertConfirm } from "../RevertSheets";
 import { bookTheme, deriveTheme } from "../palette";
-import { TILT_MAX, clampTilt, effectiveDpi, framedZoom, placedInches, printQuality, slotMaxZoom } from "../print";
+import { TILT_MAX, clampTilt, coverSpotInches, effectiveDpi, framedZoom, indexPhotos, pageQuality, placedInches, printQuality, printsBlurry, slotMaxZoom, tiltCover } from "../print";
+import { FixNote, SpotMark, type FixAction } from "../PrintMarks";
 import type { BuilderState } from "../state";
 import type { SyncStatus } from "../sync";
 import { TKLogo } from "@/features/landing/primitives";
@@ -91,6 +92,7 @@ import { formatPKR, printedPageCount, quote } from "@shared/pricing";
 import * as ops from "./book-ops";
 import { LayoutPanel, PhotosPanel, StylePanel, TextPanel } from "./panels";
 import { SlotLayer } from "./SlotLayer";
+import { clearEditorStart, editorStart } from "./start";
 import { Arrange, Filmstrip, type ThumbCtx } from "./strip";
 import "./editor-v2.css";
 
@@ -155,11 +157,17 @@ export function EditorV2({
   const baseLook = usePageLook();
 
   /* ── view state ─────────────────────────────────────────────── */
-  const [cur, setCur] = useState(0);
+  // step 6's "Fix" can open the editor on a page (start.ts); otherwise the cover
+  const [start] = useState(editorStart);
+  useEffect(clearEditorStart, []);
+  const [cur, setCur] = useState(start ?? 0);
   /** the front cover is on the stage (the editor opens on it) */
-  const [onCover, setOnCover] = useState(true);
+  const [onCover, setOnCover] = useState(start === null);
   const [dir, setDir] = useState(0);
   const [sel, setSel] = useState<Sel>(null);
+  // "Keep full page" / "Keep it" on a note under the page: that photo in that
+  // spot is not raised again this visit (the mark on the photo stays)
+  const [kept, setKept] = useState<Set<string>>(() => new Set());
   const [crop, setCrop] = useState(false);
   // adjusting the front cover's photo (CoverAdjust.tsx)
   const [coverCrop, setCoverCrop] = useState(false);
@@ -417,18 +425,29 @@ export function EditorV2({
       setActiveId(pageId);
     },
     /** a named layout, "grid" (Auto), or an engine template for 4 to 6 photos */
-    layout: (l: BookPage["layout"], template?: { id: string; n: number }) => {
-      if (!activePage) return;
+    layout: (l: BookPage["layout"], template?: { id: string; n: number }, pageId?: string) => {
+      // the open page, or one named by a note under the page ("Switch to Stacked")
+      const target = pageId ? stateRef.current.pages.find((p) => p.id === pageId) : activePage;
+      if (!target) return;
       if (l === "grid" && !template) {
-        commit((b) => ops.autoLayout(b, activePage.id, photos));
+        commit((b) => ops.autoLayout(b, target.id, photos));
       } else {
         // only the book's photos: ones taken out (or on a deleted page) stay out
-        const r = ops.changeLayout(slice(), activePage.id, template ? { template: template.id, n: template.n } : { layout: l }, bookPhotos(stateRef.current));
+        const r = ops.changeLayout(slice(), target.id, template ? { template: template.id, n: template.n } : { layout: l }, bookPhotos(stateRef.current));
         const note = ops.layoutChangeNote(r);
         if (r.short) return say(note!);
         commit(() => r.book);
         if (note) say(note, true);
       }
+      setSel(null);
+      setCrop(false);
+    },
+    /** "Sharp size": one photo, as big as it prints sharp (book-ops sharpSize) */
+    sharp: (pageId: string) => {
+      const r = ops.sharpSize(slice(), pageId, bookPhotos(stateRef.current));
+      if (r.short) return;
+      commit(() => r.book);
+      say(ops.layoutChangeNote(r) ?? "Photo set to its sharp size", true);
       setSel(null);
       setCrop(false);
     },
@@ -595,12 +614,11 @@ export function EditorV2({
   const zoomPct = selSlot ? (selSlot.zoom - 1) / Math.max(0.001, maxZ - 1) : 0;
   const quality = (() => {
     if (!selPhoto?.w || !selPhoto.h || !selPage || !selSlot || !sel) return "unknown";
-    const dpi = effectiveDpi(
-      { w: selPhoto.w, h: selPhoto.h },
-      placedInches(selPage, sel.slot, selSlot.turn),
-      framedZoom({ zoom: selSlot.zoom, tilt }, selPage, sel.slot),
-    );
-    return printQuality(dpi);
+    const inches = placedInches(selPage, sel.slot, selSlot.turn);
+    const dpi = effectiveDpi({ w: selPhoto.w, h: selPhoto.h }, inches, framedZoom({ zoom: selSlot.zoom, tilt }, selPage, sel.slot));
+    // "low" only when it will print blurry at THIS size (print.ts printsBlurry, ADR 036)
+    const q = printQuality(dpi);
+    return printsBlurry(dpi, inches) ? "low" : q === "low" ? "good" : q;
   })();
   const cropBar = sel && selSlot ? (
     <div className={"tke-cropbar" + (isMobile ? " m" : "")}>
@@ -647,7 +665,7 @@ export function EditorV2({
       {quality !== "unknown" ? (
         <span className={"tke-q q-" + quality}>
           <i />
-          {quality === "great" ? "Prints sharp" : quality === "good" ? "Good for print" : "May look soft"}
+          {quality === "great" ? "Prints sharp" : quality === "good" ? "Good for print" : "Prints blurry"}
         </span>
       ) : null}
       <button className="tke-btn ghost sm" onClick={A.reset}>
@@ -665,6 +683,77 @@ export function EditorV2({
     { id: "rotate", label: "Rotate", Icon: RotateCw, on: A.rotate },
     { id: "remove", label: "Remove", Icon: Trash2, on: A.remove },
   ];
+
+  /* ── "Prints blurry" and "Sides cut off" (ADR 036) ──────────── */
+  // The mark goes on the photo (renderPage below); one note goes under the
+  // page with the ways out. Rules: print.ts printsBlurry and cutsPhoto.
+  const photoIndex = indexPhotos(photos);
+  const keep = (k: string) => setKept((s) => new Set(s).add(k));
+  const swapIn = (pageId: string, slot: number) => {
+    setActiveId(pageId);
+    setSel({ pageId, slot });
+    setCrop(false);
+    setTool("photos");
+  };
+  const coverBlurry = (() => {
+    if (!coverPhoto?.w || !coverPhoto.h || !coverFrame) return false;
+    const inches = coverSpotInches(state.coverStyle);
+    if (!inches) return false;
+    const zoom = Math.max(1, coverFrame.zoom || 1) * tiltCover(coverFrame.tilt, inches.w / inches.h);
+    return printsBlurry(effectiveDpi({ w: coverPhoto.w, h: coverPhoto.h }, inches, zoom), inches);
+  })();
+  const fix = ((): { title: string; body?: string; actions: FixAction[] } | null => {
+    if (crop || coverCrop || sheetOpen) return null;
+    if (onCover) {
+      const k = "cover:" + coverPhoto?.id;
+      if (!coverBlurry || kept.has(k)) return null;
+      return {
+        title: "Too small for the cover.",
+        body: "It will print blurry.",
+        actions: [
+          { label: "Swap photo", on: () => setTool("photos") },
+          { label: "Keep it", plain: true, on: () => keep(k) },
+        ],
+      };
+    }
+    // the open page first, then the other page of the spread
+    const order = [activePage, ...shown.map((x) => x.page)].filter(
+      (p, i, a): p is BookPage => Boolean(p) && p!.layout !== "title" && a.indexOf(p) === i,
+    );
+    const two = shown.filter((x) => x.page).length > 1;
+    for (const page of order) {
+      const at = two ? `Page ${pageNumber(pages, pages.indexOf(page))}: ` : "";
+      const q = pageQuality(page, photoIndex);
+      const b = q.find((x) => x.blurry && !kept.has(`${page.id}:${x.photoId}`));
+      if (b) {
+        const k = `${page.id}:${b.photoId}`;
+        const full = page.layout === "full";
+        const one = page.slots.length === 1;
+        const actions: FixAction[] = [{ label: "Swap photo", on: () => swapIn(page.id, b.slotIndex) }];
+        if (one) actions.push({ label: "Keep it, smaller", on: () => A.sharp(page.id) });
+        actions.push({ label: full ? "Keep full page" : "Keep it", plain: true, on: () => keep(k) });
+        return {
+          title: at + (full ? "Too small for a full page." : one ? "Too small for this size." : "A photo here is too small for its spot."),
+          body: "It will print blurry.",
+          actions,
+        };
+      }
+      // wide photos in tall spots (or the other way): offer the layout that shows them whole
+      if ((page.layout === "duo-side" || page.layout === "duo") && q.some((x) => x.cut) && !kept.has(page.id + ":cut")) {
+        const side = page.layout === "duo-side";
+        const other = side ? "duo" : "duo-side";
+        if (pageQuality({ ...page, layout: other }, photoIndex).some((x) => x.cut || x.blurry)) continue;
+        return {
+          title: at + (side ? "Wide photos in tall spots get cut off." : "Tall photos in wide spots get cut off."),
+          actions: [
+            { label: side ? "Switch to Stacked" : "Switch to Side by side", on: () => A.layout(other, undefined, page.id) },
+            { label: side ? "Keep side by side" : "Keep stacked", plain: true, on: () => keep(page.id + ":cut") },
+          ],
+        };
+      }
+    }
+    return null;
+  })();
 
   /* ── panels ─────────────────────────────────────────────────── */
   const spreadTargets = shown
@@ -695,6 +784,8 @@ export function EditorV2({
         onPreset={A.preset}
         onMirror={A.mirror}
         onReflow={A.reflow}
+        photoIndex={photoIndex}
+        onSharp={() => activePage && A.sharp(activePage.id)}
       />
     ) : tool === "photos" ? (
       <PhotosPanel photos={photos} usage={usage} selecting={Boolean(sel)} isMobile={isMobile} uploading={false} onPick={A.pickPhoto} onAddFiles={addFiles} />
@@ -732,6 +823,7 @@ export function EditorV2({
 
   const renderPage = (entry: { page: BookPage | null; idx: number }, side: string) => {
     const page = entry.page;
+    const marks = page && !crop ? pageQuality(page, photoIndex) : [];
     const isActive = !isMobile && page && activePage && page.id === activePage.id && shown.filter((s) => s.page).length > 1;
     return (
       <div
@@ -752,6 +844,7 @@ export function EditorV2({
             title={state.title}
             occasion={occ}
             renderSlotOverlay={(slot, photo, placement, aspect) => (
+              <>
               <SlotLayer
                 photo={photo}
                 placement={placement}
@@ -767,6 +860,8 @@ export function EditorV2({
                 onFrame={(patch) => A.frame(page.id, slot, patch)}
                 onDropPhoto={isMobile ? undefined : (id) => A.dropPhoto(page.id, slot, id)}
               />
+              {marks[slot]?.blurry ? <SpotMark>Prints blurry</SpotMark> : marks[slot]?.cut ? <SpotMark>Sides cut off</SpotMark> : null}
+              </>
             )}
           />
         ) : (
@@ -950,6 +1045,7 @@ export function EditorV2({
                           <CoverAdjustButton onClick={() => setCoverCrop(true)} />
                         )
                       ) : null}
+                      {coverBlurry && !coverCrop ? <SpotMark>Prints blurry</SpotMark> : null}
                     </div>
                   </div>
                 ) : (
@@ -1003,6 +1099,7 @@ export function EditorV2({
               {!isMobile && crop ? cropBar : null}
               {!isMobile && coverBar ? coverBar : null}
             </div>
+            {fix ? <FixNote className={"tke-fix" + (isMobile ? " m" : "")} {...fix} /> : null}
             <Filmstrip
               pages={pages}
               ctx={ctx}

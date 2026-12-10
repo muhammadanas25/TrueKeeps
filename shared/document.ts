@@ -136,7 +136,23 @@ export const builderDocumentSchema = z.object({
    * (client quality.ts) when this was saved. The order keeps it: the refund
    * policy excludes photos used after our low-quality warning was shown.
    */
-  flagged: z.array(z.object({ id: z.string().max(64), flag: z.enum(["small", "blurry"]) })).max(400).optional(),
+  flagged: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        flag: z.enum(["small", "blurry"]),
+        /**
+         * Since ADR 036: a spot that will print blurry (client print.ts
+         * blurrySpots), the one step 6 lists before approval: "cover" or the
+         * page's index. Absent on a small-photo flag from the photos step.
+         */
+        where: z.union([z.literal("cover"), z.number().int().min(0).max(400)]).optional(),
+        /** that spot's dpi when it was saved */
+        dpi: z.number().min(0).max(100000).optional(),
+      }),
+    )
+    .max(400)
+    .optional(),
   /** how the book was made: as laid out, editor opened, or edited (owner's analytics, 2026-11-22) */
   customized: z.enum(["none", "looked", "changed"]).optional(),
   /** the pattern on a "pattern" cover (shared/patterns.ts); optional: older documents have none */

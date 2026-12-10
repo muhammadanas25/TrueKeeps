@@ -695,14 +695,15 @@ export function bookPhotos(s: { photos: BuilderPhoto[]; removedPhotoIds?: string
 /**
  * Our cover photo when the customer leaves it to us: of the first twelve
  * photos in the book, the one that loses least when cut to a square (the
- * cover is square), the earliest on a tie. Photos of unknown size wait their
+ * cover is square), the earliest on a tie, passing over photos too small to
+ * print sharp on it (tooSmallForCover). Photos of unknown size wait their
  * turn behind measured ones.
  */
 export function autoCoverPhotoId(photos: BuilderPhoto[]): string | null {
   let best: BuilderPhoto | null = null;
   let bestLoss = Infinity;
   for (const p of photos.slice(0, 12)) {
-    const loss = p.w && p.h ? 1 - Math.min(p.w, p.h) / Math.max(p.w, p.h) : 0.99;
+    const loss = (p.w && p.h ? 1 - Math.min(p.w, p.h) / Math.max(p.w, p.h) : 0.99) + (tooSmallForCover(p) ? 10 : 0);
     if (loss < bestLoss - 1e-9) {
       best = p;
       bestLoss = loss;
@@ -710,6 +711,14 @@ export function autoCoverPhotoId(photos: BuilderPhoto[]): string | null {
   }
   return best?.id ?? photos[0]?.id ?? null;
 }
+
+/**
+ * A photo too small to print sharp on the 11 in Photo cover (under 120 dpi at
+ * its short side, the "Prints blurry" bar for big spots in print.ts, ADR 036).
+ * Our cover pick passes over these while a sharper photo is in reach. Kept as
+ * plain arithmetic here because print.ts imports this file.
+ */
+const tooSmallForCover = (p: BuilderPhoto): boolean => Boolean(p.w && p.h && Math.min(p.w, p.h) / 11 < 120);
 
 /** The photo on the front cover: the customer's choice while it still exists, else ours. */
 export function coverPhotoIdFor(s: { photos: BuilderPhoto[]; removedPhotoIds?: string[] | null; coverPhotoId?: string | null }): string | null {

@@ -70,6 +70,17 @@ import { DEFAULT_MESSAGES, MESSAGE_KEYS, MESSAGE_LABEL, markMessageSchema, messa
 import { getTemplates, messagesForOrder, messagesToSend, TEMPLATES_SETTING } from "../notify/manual";
 import { storage } from "../storage";
 import { getPrintSettings, printSettingsSchema, PRINT_SETTINGS_KEY } from "../print/settings";
+import { printCheck, type PrintCheck } from "../print/check";
+import type { BuilderDocument } from "@shared/document";
+
+/** The order's print check, or null for a book this code can't read (an old or damaged snapshot). */
+function safePrintCheck(doc: unknown): PrintCheck | null {
+  try {
+    return printCheck(doc as BuilderDocument);
+  } catch {
+    return null;
+  }
+}
 
 export const adminConsoleRouter = Router();
 const owner = requireStaff(["admin"]);
@@ -486,6 +497,8 @@ adminConsoleRouter.get(
     res.json({
       order: { ...rest, deliverBy: deliverBy(order) },
       book: { pages: doc.pages?.length ?? 0, photos: doc.photos?.length ?? 0, flagged: doc.flagged?.length ?? 0 },
+      // every spot measured with the customer's own rule: the blurry ones listed (ADR 036)
+      printCheck: safePrintCheck(documentSnapshot),
       events,
       printJobs: jobs,
       notifications: msgs.map((m) => ({ ...m, payload: undefined })),

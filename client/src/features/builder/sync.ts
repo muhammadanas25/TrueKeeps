@@ -35,13 +35,28 @@ import { useToast } from "@/hooks/use-toast";
 import type { BuilderState } from "./state";
 import { coverPhotoIdFor } from "./data";
 import { flaggedPhotos } from "./quality";
+import { blurrySpots } from "./print";
 
-/** Flagged photos that are on a page of the book (quality.ts); undefined when none. */
+/**
+ * What the customer was warned about when this was saved, for the order's
+ * record (the refund policy excludes photos kept after our warning): every
+ * spot that will print blurry, as step 6 lists them (print.ts blurrySpots,
+ * ADR 036), then small photos from the photos step that are on a page and
+ * not already listed. Undefined when there is nothing.
+ */
 function flaggedOnPages(s: BuilderState) {
+  const spots = blurrySpots(s.pages, s.photos, { photoId: coverPhotoIdFor(s), style: s.coverStyle, frame: s.coverFrame }).map((x) => ({
+    id: x.photoId,
+    flag: "blurry" as const,
+    where: x.where,
+    dpi: Math.round(x.dpi),
+  }));
+  const listed = new Set(spots.map((x) => x.id));
   const onPages = new Set(s.pages.flatMap((p) => p.slots.map((x) => x.photoId)));
-  const list = Array.from(flaggedPhotos(s.photos).entries())
-    .filter(([id]) => onPages.has(id))
+  const small = Array.from(flaggedPhotos(s.photos).entries())
+    .filter(([id]) => onPages.has(id) && !listed.has(id))
     .map(([id, flag]) => ({ id, flag }));
+  const list = [...spots, ...small].slice(0, 400);
   return list.length ? list : undefined;
 }
 

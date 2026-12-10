@@ -338,3 +338,7 @@ textarea.tke-input { height: auto; padding: 10px 12px; resize: vertical; line-he
 .tke-cover-adjust:focus-visible { outline: 2px solid #2A1E5C; outline-offset: 2px; }
 .tke-cover-drag { position: absolute; inset: 0; z-index: 4; cursor: move; touch-action: none; }
 .tke-pagebox.is-cover-cropping .bb-cover .bb-ph { outline: 2px solid #CA3A58; outline-offset: 2px; }
+
+/* the note under the page: "Too small for a full page." (PrintMarks FixNote, ADR 036) */
+.tke-fix { flex: none; align-self: center; width: min(640px, calc(100% - 32px)); margin: 0 auto 10px; }
+.tke-fix.m { width: auto; margin: 0 12px 8px; }

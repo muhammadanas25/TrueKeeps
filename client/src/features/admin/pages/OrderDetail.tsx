@@ -23,7 +23,7 @@
  *    ships (Copy / Maps, then courier and tracking), the affiliate
  */
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -147,7 +147,7 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
 
   const nb = q.data.neighbours;
   return (
-    <>
+    <BlurrySpots.Provider value={q.data.printCheck?.blurry.length ?? 0}>
       <div className="oc-ohead">
         <Link href="/orders" className="oc-iconbtn" aria-label="Back to orders">
           <ArrowLeft size={18} aria-hidden />
@@ -217,7 +217,9 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
         {o.deliverBy ? ` · deliver by ${day(o.deliverBy)}` : ""}
       </p>
 
-      {book.flagged ? (
+      {q.data.printCheck ? (
+        <PrintCheckCard check={q.data.printCheck} placedAt={o.createdAt} />
+      ) : book.flagged ? (
         <p className="oc-note warn">
           {book.flagged} photo{book.flagged > 1 ? "s were" : " was"} flagged as likely to print soft, and the customer approved the book with {book.flagged > 1 ? "them" : "it"}. Under the refund policy that isn't a print fault.
         </p>
@@ -400,7 +402,79 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
           {q.data.affiliate ? <AffiliateCard orderId={o.id} info={q.data.affiliate} onChanged={() => void qc.invalidateQueries({ queryKey: ["order", o.id] })} /> : null}
         </div>
       </div>
-    </>
+    </BlurrySpots.Provider>
+  );
+}
+
+/** How many spots of this order will print blurry: "Send ZIP" asks once when there are any. */
+const BlurrySpots = createContext(0);
+
+/** "1,280 x 853" */
+const px = (n: number) => n.toLocaleString("en-US");
+/** "12 x 12 in", "5.2 x 9 in" */
+const inch = (n: number) => String(Math.round(n * 10) / 10);
+
+/**
+ * Print check (ADR 036): the spots that will print blurry, measured with the
+ * same rule the customer saw on step 6, and how many others are fine.
+ */
+function PrintCheckCard({ check, placedAt }: { check: NonNullable<OrderDetail["printCheck"]>; placedAt: string }) {
+  const n = check.blurry.length;
+  if (!n) {
+    return check.fine ? <p className="oc-small">Print check: all {check.fine} photo spots print sharp.</p> : null;
+  }
+  return (
+    <section className="oc-card" aria-labelledby="pc">
+      <div className="oc-card-head">
+        <h2 id="pc">Print check</h2>
+        <Pill tone="warn">{n} blurry</Pill>
+      </div>
+      <p className="oc-sub">
+        Measured from the customer's photos at their printed size.{" "}
+        {check.warned ? `The customer saw these warnings and approved on ${when(placedAt)}.` : `Ordered on ${when(placedAt)}, before the album listed these spots to the customer.`}
+      </p>
+      <div className="oc-table-wrap">
+        <table className="oc-table">
+          <thead>
+            <tr>
+              <th>Spot</th>
+              <th>Printed size</th>
+              <th>Photo</th>
+              <th>DPI</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {check.blurry.map((r, i) => (
+              <tr key={i}>
+                <td>{r.spot}</td>
+                <td>
+                  {inch(r.inches.w)} x {inch(r.inches.h)} in
+                </td>
+                <td>{r.px ? `${px(r.px.w)} x ${px(r.px.h)}` : "unknown"}</td>
+                <td>{r.dpi}</td>
+                <td>
+                  <Pill tone="bad">Blurry</Pill>
+                </td>
+              </tr>
+            ))}
+            {check.fine ? (
+              <tr>
+                <td>
+                  {check.fine} other spot{check.fine > 1 ? "s" : ""}
+                </td>
+                <td />
+                <td />
+                <td>OK</td>
+                <td>
+                  <Pill tone="ok">Fine</Pill>
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -548,6 +622,7 @@ function NextStep(p: {
 /** "Send ZIP" and "Send message" for this order (SendToPrinter.tsx), with its file name and printer message. */
 function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetail["order"]; buyer: string; version: number; onDownload: () => void; size?: "lg" | "sm" }) {
   const order = { customer: buyer, orderNumber: o.orderNumber, placedAt: o.createdAt };
+  const blurry = useContext(BlurrySpots);
   return (
     <SendToPrinter
       orderId={o.id}
@@ -556,6 +631,7 @@ function PrinterButtons({ o, buyer, version, onDownload, size }: { o: OrderDetai
       message={printerMessage({ ...order, finish: o.finish })}
       onDownload={onDownload}
       size={size}
+      blurry={blurry}
     />
   );
 }
@@ -620,7 +696,6 @@ function PrintFiles({ o, buyer, jobs, busy, onRebuild, onDownload }: { o: OrderD
               </div>
             </div>
           ))}
-          {job.lowDpiCount ? <p className="oc-note warn">{job.lowDpiCount} photo(s) print below 200 DPI and may look soft. Consider asking the customer for a sharper copy.</p> : null}
           {job.problems?.length ? (
             <div className="oc-note warn">
               {job.problems.map((x, i) => (

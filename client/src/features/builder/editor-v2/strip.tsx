@@ -23,7 +23,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LayoutGrid, Plus, Trash2 } from "lucide-react";
 import { CoverFace, PageFace } from "../book";
 import { firstMovablePage, pageLabel, toSpreads, type BookPage, type BookTheme, type BuilderPhoto, type CoverStyleId, type Occasion } from "../data";
-import { indexPhotos, pageHasLowQuality } from "../print";
+import { indexPhotos, pageHasBlurry } from "../print";
 import { PageLookContext, usePageLook } from "../looks";
 
 interface DragState {
@@ -312,7 +312,7 @@ export function Filmstrip({
                   active={isMobile && !onCover && idx === activeIdx}
                   R={R}
                   onJump={onJump}
-                  soft={Boolean(pg && pageHasLowQuality(pg, index))}
+                  soft={Boolean(pg && pageHasBlurry(pg, index))}
                 />
               );
             })}
@@ -390,7 +390,7 @@ export function Arrange({
                     onClose();
                   }}
                   onDelete={onDelete}
-                  soft={Boolean(pg && pageHasLowQuality(pg, index))}
+                  soft={Boolean(pg && pageHasBlurry(pg, index))}
                 />
               ))}
             </div>

@@ -19,7 +19,7 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, FlipHorizontal2, GripHorizontal, ImageOff, Images, Info, Maximize2, Palette, Sparkles, Undo2, Wand2, X } from "lucide-react";
 import { CoverFace, GridWire, LayoutWire, PageFace, Ph } from "../book";
 import { ReframeBar } from "../reframe";
-import { indexPhotos, pageHasLowQuality, slotMaxZoom } from "../print";
+import { indexPhotos, pageHasBlurry, slotMaxZoom } from "../print";
 import { hasImage } from "../upload/previews";
 import { bookPhotos, pickableCoverStyles, pickableThemes, DENSITIES, LAYOUTS, LAYOUT_SLOTS, generatePages, isMirrorable, occasionById, pageCapacity, pagePhotoIds, placement, reshapePage, type BookPage, type CopyVoice, type Placement } from "../data";
 import { PAGE_COLOURS, THEME_COLOUR, bookTheme, pageColourById } from "../palette";
@@ -729,7 +729,7 @@ export function CustomizeScreen({
               onPointerUp={onThumbUp}
             >
               <PageFace page={pg} photos={state.photos} theme={theme} title={state.title} occasion={occ} />
-              {pageHasLowQuality(pg, photoIndex) ? (
+              {pageHasBlurry(pg, photoIndex) ? (
                 <span
                   className="bb-thumb-warn"
                   title="A photo on this page may look soft in print"

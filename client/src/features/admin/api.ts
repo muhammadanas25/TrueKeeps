@@ -216,6 +216,8 @@ export interface OrderDetail {
   } | null;
   /** flagged = photos the customer kept after the low-quality warning (refund policy) */
   book: { pages: number; photos: number; flagged?: number };
+  /** every photo spot measured with the customer's rule; the blurry ones listed (server/print/check.ts, ADR 036) */
+  printCheck: { blurry: Array<{ spot: string; inches: { w: number; h: number }; px: { w: number; h: number } | null; dpi: number }>; fine: number; warned: boolean } | null;
   events: Array<{ id: string; kind: string; actor: string; fromStatus: string | null; toStatus: string | null; note: string | null; createdAt: string }>;
   printJobs: PrintJob[];
   notifications: Array<{ id: string; event: string; channel: string; audience: string; recipient: string; status: string; error: string | null; createdAt: string }>;

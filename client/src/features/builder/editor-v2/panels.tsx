@@ -28,6 +28,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { PICKER_TEMPLATES } from "../arrange";
+import { cutShare, cutsPhoto, fitDpi, printsBlurry, slotInches } from "../print";
+import { FitTag, type Fit } from "../PrintMarks";
 import { CoverPatternPicker } from "../CoverPatternPicker";
 import type { PatternId } from "@shared/patterns";
 import { GridWire, LayoutWire } from "../book";
@@ -124,7 +126,13 @@ export function LayoutPanel({
   onPreset,
   onMirror,
   onReflow,
+  photoIndex,
+  onSharp,
 }: {
+  /** the book's photos by id: each layout is marked for the photos on this page (ADR 036) */
+  photoIndex: Map<string, BuilderPhoto>;
+  /** "Sharp size": one photo, as big as it prints sharp */
+  onSharp: () => void;
   /** set while the front cover is on the stage: the panel picks its style */
   cover: { style: CoverStyleId; onStyle: (id: CoverStyleId) => void; pattern: string; onPattern: (id: PatternId) => void } | null;
   theme: BookTheme;
@@ -142,6 +150,44 @@ export function LayoutPanel({
   onReflow: (d: DensityId) => void;
 }) {
   const [openBook, setOpenBook] = useState(false);
+  /*
+   * How each named layout suits the photos on this page (ADR 036): the first
+   * n photos at their natural framing in the layout's n spots. "Prints
+   * blurry" beats "Cuts photos"; `share` is how much is cut, to find the
+   * best fit among the unmarked ones.
+   */
+  const fitOf = (layout: PageLayoutId, n: number): { mark: Fit | null; share: number } | null => {
+    const ids = activePage?.slots.slice(0, n).map((x) => x.photoId) ?? [];
+    if (ids.length < n) return null;
+    let blurry = false;
+    let cuts = false;
+    let share = 0;
+    ids.forEach((id, i) => {
+      const ph = photoIndex.get(id);
+      const inches = slotInches(layout, i);
+      if (printsBlurry(fitDpi(ph, inches), inches)) blurry = true;
+      if (cutsPhoto(ph, inches)) cuts = true;
+      share += cutShare(ph, inches);
+    });
+    return { mark: blurry ? "blurry" : cuts ? "cuts" : null, share };
+  };
+  // "Sharp size" is offered only when Framed itself would print blurry
+  const sharpOffered = Boolean(activePage && fitOf("single", 1)?.mark === "blurry");
+  /** The tag under each option of an n-photo group: its mark, or "Best fit" on the one to pick. */
+  const groupTags = (n: number): Map<string, Fit> => {
+    const tags = new Map<string, Fit>();
+    const opts = LAYOUTS.filter((l) => l.slots === n).map((l) => ({ id: l.id as string, fit: fitOf(l.id, n) }));
+    if (n === 1 && sharpOffered) opts.push({ id: "sharp", fit: { mark: null, share: 0 } });
+    let best: { id: string; share: number } | null = null;
+    for (const o of opts) {
+      if (!o.fit) continue;
+      if (o.fit.mark) tags.set(o.id, o.fit.mark);
+      else if (!best || o.fit.share < best.share) best = { id: o.id, share: o.fit.share };
+    }
+    // "Best fit" only means something next to a marked option
+    if (best && tags.size) tags.set(best.id, "best");
+    return tags;
+  };
   if (cover) {
     return (
       <div>
@@ -203,23 +249,36 @@ export function LayoutPanel({
               </button>
             </div>
           </div>
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="tke-wire-group">
-              <div className="tke-wire-n">
-                {n} photo{n > 1 ? "s" : ""}
+          {[1, 2, 3].map((n) => {
+            const tags = groupTags(n);
+            return (
+              <div key={n} className="tke-wire-group">
+                <div className="tke-wire-n">
+                  {n} photo{n > 1 ? "s" : ""}
+                </div>
+                <div className="tke-wire-row">
+                  {LAYOUTS.filter((l) => l.slots === n).map((l) => (
+                    <button key={l.id} className={"tke-wire" + (activePage.layout === l.id ? " on" : "")} onClick={() => onLayout(l.id)} aria-pressed={activePage.layout === l.id}>
+                      <span className="tke-wire-pg">
+                        <LayoutWire id={l.id} mirror={l.id === activePage.layout ? activePage.mirror : false} />
+                      </span>
+                      <span className="tke-wire-l">{l.name}</span>
+                      {tags.get(l.id) ? <FitTag fit={tags.get(l.id)!} /> : null}
+                    </button>
+                  ))}
+                  {n === 1 && sharpOffered ? (
+                    <button className="tke-wire" onClick={onSharp} title="One photo, as big as it prints sharp">
+                      <span className="tke-wire-pg">
+                        <GridWire frames={[{ x: 0.28, y: 0.3, w: 0.44, h: 0.36 }]} />
+                      </span>
+                      <span className="tke-wire-l">Sharp size</span>
+                      {tags.get("sharp") ? <FitTag fit={tags.get("sharp")!} /> : null}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-              <div className="tke-wire-row">
-                {LAYOUTS.filter((l) => l.slots === n).map((l) => (
-                  <button key={l.id} className={"tke-wire" + (activePage.layout === l.id ? " on" : "")} onClick={() => onLayout(l.id)} aria-pressed={activePage.layout === l.id}>
-                    <span className="tke-wire-pg">
-                      <LayoutWire id={l.id} mirror={l.id === activePage.layout ? activePage.mirror : false} />
-                    </span>
-                    <span className="tke-wire-l">{l.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
+            );
+          })}
           {/* 4 to 6 photos: the layout engine's own templates (owner, 2026-11-22).
               Picking one with more slots than the page has moves photos up
               from the next pages; see changeLayout in book-ops.ts. */}

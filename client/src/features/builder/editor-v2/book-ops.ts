@@ -36,7 +36,7 @@ import {
   type PageLayoutId,
   type Placement,
 } from "../data";
-import { relayoutPage } from "../arrange";
+import { PAGE, frame, relayoutPage } from "../arrange";
 import { lookDefaults, type EdgeId, type FontId } from "../looks";
 import { THEME_COLOUR } from "../palette";
 import { slotMaxZoom } from "../print";
@@ -279,6 +279,41 @@ export function layoutChangeNote(r: LayoutChange): string | null {
   if (r.pushed) parts.push(r.added ? `${r.pushed} moved to the next ${r.added === 1 ? "page, which we added" : `${r.added} pages, which we added`}` : `${r.pushed} moved to the next page`);
   if (r.out) parts.push(`${r.out} moved to "Not in book"`);
   return parts.length ? parts.join(", ") : null;
+}
+
+/**
+ * "Sharp size" (ADR 036; the layout picker's third 1-photo layout, and "Keep
+ * it, smaller" under a blurry full page): one photo on the page, printed as
+ * big as its pixels allow and no bigger.
+ *
+ * How: the page goes to one photo first (changeLayout to Framed, so any other
+ * photos move on exactly as they would by hand), then the layout engine's
+ * frame() sizes the spot inside the page margins: eased toward the photo's
+ * own shape (at most 18% trimmed) and shrunk about the centre until it
+ * prints at DPI_MIN. The result is a grid page with one frame, which every
+ * renderer and the print files already draw.
+ */
+export function sharpSize(b: BookSlice, pageId: string, photos: BuilderPhoto[]): LayoutChange {
+  const r = changeLayout(b, pageId, { layout: "single" }, photos);
+  if (r.short) return r;
+  const page = r.book.pages.find((p) => p.id === pageId);
+  if (!page || page.slots.length !== 1) return r;
+  const slot = page.slots[0];
+  const found = photos.find((p) => p.id === slot.photoId);
+  // a quarter-turned photo meets the page with its sides swapped (print.ts orientedSlot)
+  const sideways = slot.turn === 90 || slot.turn === 270;
+  const photo = found ? { id: found.id, w: sideways ? found.h : found.w, h: sideways ? found.w : found.h } : { id: slot.photoId };
+  const m = PAGE * 0.075;
+  const f = frame(photo, { x: m, y: m, w: PAGE - 2 * m, h: PAGE - 2 * m, bleed: false });
+  const next: BookPage = {
+    ...page,
+    layout: "grid",
+    // the spot now has the photo's shape and size: start from its whole frame
+    slots: [{ ...slot, zoom: 1, tilt: 0, fx: 0.5, fy: 0.5 }],
+    frames: [{ x: f.x / PAGE, y: f.y / PAGE, w: f.w / PAGE, h: f.h / PAGE }],
+    mirror: undefined,
+  };
+  return { ...r, book: mapPage(r.book, pageId, () => next) };
 }
 
 /**

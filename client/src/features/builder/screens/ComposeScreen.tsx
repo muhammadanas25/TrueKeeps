@@ -31,6 +31,7 @@ import { bookPhotos, coverHasPhoto, coverPhotoIdFor, generatePages, occasionById
 import { CoverPhotoPicker, CoverPhotoRow } from "../CoverPhotoPicker";
 import { CoverAdjustSheet } from "../CoverAdjustSheet";
 import { coverPhotoInches } from "../editor-v2/CoverAdjust";
+import { blurrySpots } from "../print";
 import { fontById, pickerFonts } from "../looks";
 import "../flow.css";
 import { bookTheme, contrastRatio } from "../palette";
@@ -289,6 +290,7 @@ export function ComposeScreen({
                     theme={theme}
                     onOpen={() => setPicking(true)}
                     onAdjust={coverPhotoInches(state.coverStyle) && coverPhoto ? () => setAdjusting(true) : undefined}
+                    blurry={blurrySpots([], state.photos, { photoId: coverId, style: state.coverStyle, frame: state.coverFrame }).length > 0}
                   />
                 </div>
               ) : null}
@@ -399,7 +401,7 @@ export function ComposeScreen({
           <p className="ck-lowq" role="status">
             <Info size={16} />
             <span>
-              {flagged === 1 ? "1 photo is" : `${flagged} photos are`} low in quality and may not print sharp.{" "}
+              {flagged === 1 ? "1 photo is" : `${flagged} photos are`} small. We'll print {flagged === 1 ? "it" : "them"} small.{" "}
               {/* step 2 shows which ones, with a remove button on each */}
               <button type="button" className="bb-inline-link" onClick={() => set({ screen: "upload" })}>
                 See and replace

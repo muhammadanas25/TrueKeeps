@@ -33,9 +33,10 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Hand, PenLine, Plus, RotateCcw } from "lucide-react";
 import { STATUS_LABEL } from "@shared/orders";
 import { useOrdered } from "../useOrdered";
-import { flaggedPhotos } from "../quality";
+import { blurrySpots, spotName } from "../print";
+import { openEditorAt } from "../editor-v2/start";
 import { BackCoverFace, Book3D, CoverFace, type Book3DApi } from "../book";
-import { DENSITIES, bookPhotos, occasionById, toSpreads, type CopyVoice } from "../data";
+import { DENSITIES, bookPhotos, coverPhotoIdFor, occasionById, toSpreads, type CopyVoice } from "../data";
 import { addPage, sliceOf } from "../editor-v2/book-ops";
 import { fontById } from "../looks";
 import { bookTheme } from "../palette";
@@ -159,17 +160,34 @@ export function PreviewScreen({
       </a>
     </div>
   ) : null;
-  // flagged photos on the pages (quality.ts): said here, before approval, because
-  // the refund policy excludes photos kept after this warning
-  const onPages = new Set(state.pages.flatMap((p) => p.slots.map((x) => x.photoId)));
-  const softCount = Array.from(flaggedPhotos(state.photos).keys()).filter((id) => onPages.has(id)).length;
-  const softNote = softCount ? (
-    <p className="pv-soft" role="note">
-      <AlertTriangle size={16} />
-      <span>
-        {softCount === 1 ? "1 photo" : `${softCount} photos`} in your album may print soft (marked on the photos step). Approving keeps {softCount === 1 ? "it" : "them"} as {softCount === 1 ? "it is" : "they are"}.
-      </span>
-    </p>
+  // Spots that will print blurry (print.ts blurrySpots, ADR 036), named one by
+  // one with a way to fix each: said here, before approval, because the
+  // refund policy excludes photos kept after this warning. One row a page.
+  const spots = blurrySpots(state.pages, state.photos, { photoId: coverPhotoIdFor(state), style: state.coverStyle, frame: state.coverFrame });
+  const spotRows = spots.filter((x, i) => spots.findIndex((y) => y.where === x.where) === i);
+  const SHOW = 5;
+  const fixAt = (where: "cover" | number) => {
+    openEditorAt(where === "cover" ? null : where);
+    onCustomize();
+  };
+  const softNote = spots.length ? (
+    <div className="pv-soft pv-blur" role="note">
+      <p>
+        <AlertTriangle size={16} />
+        <b>{spots.length === 1 ? "1 photo will print blurry" : `${spots.length} photos will print blurry`}</b>
+      </p>
+      <ul>
+        {spotRows.slice(0, SHOW).map((x) => (
+          <li key={String(x.where)}>
+            <span>{spotName(x)}</span>
+            <button type="button" onClick={() => fixAt(x.where)}>
+              Fix
+            </button>
+          </li>
+        ))}
+        {spotRows.length > SHOW ? <li className="more">and {spotRows.length - SHOW} more {spotRows.length - SHOW === 1 ? "page" : "pages"}</li> : null}
+      </ul>
+    </div>
   ) : null;
   // only after a hand edit: the way back to the pages as we laid them out
   const editedNote =

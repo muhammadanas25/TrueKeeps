@@ -18,6 +18,7 @@
  * server-side print pipeline later.
  */
 
+import { coverKind, coverPhotoBox } from "@shared/cover-layout";
 import type { BookPage, BuilderPhoto, PageFrame, PageLayoutId, Placement } from "./data";
 
 /* ── Resolution thresholds ──────────────────────────────────── */
@@ -330,6 +331,75 @@ export function qualityMessage(q: PrintQuality): string | null {
   }
 }
 
+/* ── "Prints blurry": the one mark the customer sees ──────────── */
+
+/**
+ * When a spot is marked "Prints blurry" (ADR 036, owner 2026-12-10).
+ *
+ * DPI_MIN above is where the zoom track ENDS: a ceiling on what the customer
+ * can do to a photo. It is not when we warn. Order TK-041226-100 showed what
+ * a customer actually notices on paper: a full page at 47 dpi and a cover at
+ * 52 looked blocky, a 10 in stacked spot at 93 looked soft, and spots of
+ * 4-6 in at 90-140 dpi looked fine in the hand. The owner asked us not to
+ * mark anything that looks good at its size. So the bar depends on the size:
+ *
+ *   - a BIG spot (long side 8 in or more: full page, Framed, Stacked, Side by
+ *     side, the cover) is marked under 120 dpi. The eye takes in the whole
+ *     print at once, from further away, and softness spreads across it.
+ *   - a smaller spot is marked under 75 dpi. Below that even a 4 in print
+ *     shows the steps between pixels.
+ *
+ * One word for all of it, "blurry", because that is what people say they saw.
+ */
+export const BIG_SPOT_IN = 8;
+export const BLURRY_DPI_BIG = 120;
+export const BLURRY_DPI_SMALL = 75;
+
+/** The dpi under which a spot of this printed size is marked "Prints blurry". */
+export const blurryBelow = (inches: { w: number; h: number }): number =>
+  Math.max(inches.w, inches.h) >= BIG_SPOT_IN ? BLURRY_DPI_BIG : BLURRY_DPI_SMALL;
+
+/** True when a photo at this dpi in a spot this size will print blurry. Unknown dpi (0) is never marked. */
+export const printsBlurry = (dpi: number, inches: { w: number; h: number }): boolean => dpi > 0 && dpi < blurryBelow(inches);
+
+/**
+ * The dpi of a photo at its natural framing (no zoom, no tilt) in a spot this
+ * size, or 0 when its size is unknown. What the layout and cover pickers need:
+ * "would this photo be blurry THERE", before the customer has framed it.
+ */
+export const fitDpi = (photo: BuilderPhoto | null | undefined, inches: { w: number; h: number }): number =>
+  photo && photo.w && photo.h ? effectiveDpi({ w: photo.w, h: photo.h }, inches) : 0;
+
+/**
+ * How much of the photo a spot hides at its natural framing, 0 to 1. A slot
+ * is filled cover-fit, so the side that sticks out is cut: a 3:2 photo in a
+ * square loses a third, a 3:2 landscape in a tall Side by side spot loses
+ * about two thirds.
+ */
+export function cutShare(photo: { w?: number; h?: number } | null | undefined, inches: { w: number; h: number }): number {
+  if (!photo?.w || !photo.h || !(inches.w > 0 && inches.h > 0)) return 0;
+  const pa = photo.w / photo.h;
+  const sa = inches.w / inches.h;
+  return 1 - Math.min(pa, sa) / Math.max(pa, sa);
+}
+
+/** Below this a shape counts as square: neither wide nor tall. */
+const SQUARE_BAND = 1.15;
+const shape = (a: number): "wide" | "tall" | "square" => (a >= SQUARE_BAND ? "wide" : a <= 1 / SQUARE_BAND ? "tall" : "square");
+
+/**
+ * "Sides cut off" (ADR 036): a wide photo in a tall spot or a tall photo in a
+ * wide one, losing half the photo or more. Both conditions, so a slightly
+ * wide photo in a square spot (cropped a little, as every layout does) is
+ * never marked.
+ */
+export function cutsPhoto(photo: BuilderPhoto | null | undefined, inches: { w: number; h: number }): boolean {
+  if (!photo?.w || !photo.h) return false;
+  const ps = shape(photo.w / photo.h);
+  const ss = shape(inches.w / inches.h);
+  return ps !== "square" && ss !== "square" && ps !== ss && cutShare(photo, inches) >= 0.5;
+}
+
 /* ── Whole-book preflight ───────────────────────────────────── */
 
 export interface SlotQuality {
@@ -338,6 +408,12 @@ export interface SlotQuality {
   /** 0 when the photo's pixel size is unknown */
   dpi: number;
   quality: PrintQuality;
+  /** printed size of the spot, turn included */
+  inches: { w: number; h: number };
+  /** marked "Prints blurry" (printsBlurry) */
+  blurry: boolean;
+  /** marked "Sides cut off" (cutsPhoto) */
+  cut: boolean;
 }
 
 /**
@@ -349,29 +425,91 @@ export function pageQuality(page: BookPage, photoById: Map<string, BuilderPhoto>
   return page.slots.map((s, i) => {
     const photo = photoById.get(s.photoId);
     const px = photo && photo.w && photo.h ? { w: photo.w, h: photo.h } : null;
+    const inches = placedInches(page, i, s.turn);
     // framedZoom, not s.zoom — a straightened photo is magnified to hide
     // its corners, and the preflight badge has to see that too or a
     // tilted page passes here and prints soft.
-    const dpi = px ? effectiveDpi(px, placedInches(page, i, s.turn), framedZoom(s, page, i)) : 0;
-    return { slotIndex: i, photoId: s.photoId, dpi, quality: printQuality(dpi) };
+    const dpi = px ? effectiveDpi(px, inches, framedZoom(s, page, i)) : 0;
+    return {
+      slotIndex: i,
+      photoId: s.photoId,
+      dpi,
+      quality: printQuality(dpi),
+      inches,
+      blurry: printsBlurry(dpi, inches),
+      cut: cutsPhoto(photo, inches),
+    };
   });
 }
 
-/** True if any slot on the page would print below the floor. */
-export const pageHasLowQuality = (page: BookPage, photoById: Map<string, BuilderPhoto>): boolean =>
-  pageQuality(page, photoById).some((s) => s.quality === "low");
+/** True if any photo on the page will print blurry (the soft dot on page thumbnails). */
+export const pageHasBlurry = (page: BookPage, photoById: Map<string, BuilderPhoto>): boolean =>
+  pageQuality(page, photoById).some((s) => s.blurry);
 
 /** Convenience index for the functions above. */
 export const indexPhotos = (photos: BuilderPhoto[]): Map<string, BuilderPhoto> =>
   new Map(photos.map((p) => [p.id, p]));
 
 /**
- * Book-wide count of pages that would print soft — the number the order
+ * Printed size of the front cover's photo, in inches, or null when the cover
+ * shows no photo. Minimal and Photo cover come from shared/cover-layout.ts;
+ * the retired full-bleed styles (kept for saved books) are quoted at the
+ * whole 12 in front, the pessimistic answer.
+ */
+export function coverSpotInches(style: string | null | undefined): { w: number; h: number } | null {
+  const kind = coverKind(style);
+  if (kind === "text" || style === "pattern") return null;
+  const box = coverPhotoBox(style);
+  return box ? { w: box.w, h: box.h } : { w: PAGE_INCHES.w, h: PAGE_INCHES.h };
+}
+
+/** One spot in the book that will print blurry: where, which photo, how sharp. */
+export interface BlurrySpot {
+  /** "cover", or the page's index in `pages` (0-based; page number is index + 1) */
+  where: "cover" | number;
+  slotIndex: number;
+  photoId: string;
+  dpi: number;
+  inches: { w: number; h: number };
+}
+
+/** "Front cover" / "Page 3": how a spot is named to the customer and to staff. */
+export const spotName = (s: Pick<BlurrySpot, "where">): string => (s.where === "cover" ? "Front cover" : `Page ${s.where + 1}`);
+
+/**
+ * Every spot in the book that will print blurry, cover first, then pages in
+ * order. Step 6 lists these, the order records them, admin checks them.
+ */
+export function blurrySpots(
+  pages: BookPage[],
+  photos: BuilderPhoto[],
+  cover?: { photoId: string | null | undefined; style: string | null | undefined; frame?: Placement | null },
+): BlurrySpot[] {
+  const idx = indexPhotos(photos);
+  const out: BlurrySpot[] = [];
+  const inches = cover?.photoId ? coverSpotInches(cover.style) : null;
+  const photo = cover?.photoId ? idx.get(cover.photoId) : undefined;
+  if (cover?.photoId && inches && photo) {
+    const frame = cover.frame && cover.frame.photoId === cover.photoId ? cover.frame : null;
+    const zoom = (frame ? Math.max(1, frame.zoom || 1) : 1) * tiltCover(frame?.tilt, inches.w / inches.h);
+    const dpi = photo.w && photo.h ? effectiveDpi({ w: photo.w, h: photo.h }, inches, zoom) : 0;
+    if (printsBlurry(dpi, inches)) out.push({ where: "cover", slotIndex: 0, photoId: cover.photoId, dpi, inches });
+  }
+  pages.forEach((pg, pi) => {
+    for (const q of pageQuality(pg, idx)) {
+      if (q.blurry) out.push({ where: pi, slotIndex: q.slotIndex, photoId: q.photoId, dpi: q.dpi, inches: q.inches });
+    }
+  });
+  return out;
+}
+
+/**
+ * Book-wide count of pages that would print blurry — the number the order
  * summary needs. Zero means say nothing at all.
  */
 export function lowQualityPageCount(pages: BookPage[], photos: BuilderPhoto[]): number {
   const idx = indexPhotos(photos);
-  return pages.reduce((n, pg) => n + (pageHasLowQuality(pg, idx) ? 1 : 0), 0);
+  return pages.reduce((n, pg) => n + (pageHasBlurry(pg, idx) ? 1 : 0), 0);
 }
 
 /**

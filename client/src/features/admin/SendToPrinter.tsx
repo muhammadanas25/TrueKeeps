@@ -43,7 +43,10 @@ export function SendToPrinter({
   message,
   onDownload,
   size = "lg",
+  blurry = 0,
 }: {
+  /** spots that will print blurry (the order's print check): Send ZIP asks once before sending */
+  blurry?: number;
   orderId: string;
   version: number;
   /** the ZIP's download name, "Ayesha Khan - 02 DEC 2026 - TK-021226-104.zip" */
@@ -92,6 +95,8 @@ export function SendToPrinter({
 
   const sendZip = async () => {
     if (phase.kind === "ready") return share(phase.file);
+    // ADR 036: one question, not a block. Staff may have the customer's OK to print as is.
+    if (blurry && !window.confirm(`${blurry} ${blurry === 1 ? "spot" : "spots"} will print blurry. Send anyway?`)) return;
     if (!canShareZip()) {
       onDownload();
       setPhase({
