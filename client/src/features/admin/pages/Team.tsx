@@ -42,6 +42,7 @@ const ACTION_TEXT: Record<string, string> = {
   "notify.test": "Sent a test notification",
   "notify.resend": "Resent a message",
   "export.orders_csv": "Exported orders (CSV)",
+  "order.deleted": "Deleted an order",
 };
 
 export function TeamPage({ me }: { me: StaffMe }) {

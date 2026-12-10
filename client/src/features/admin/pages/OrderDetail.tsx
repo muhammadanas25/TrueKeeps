@@ -25,7 +25,7 @@
 
 import { createContext, useContext, useState } from "react";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, MapPin, Phone, RefreshCw } from "lucide-react";
 import { TRANSITIONS, STATUS_LABEL, type OrderStatus } from "@shared/orders";
@@ -64,6 +64,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
 
 export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const qc = useQueryClient();
+  const [, navigate] = useLocation();
   const q = useAdminQuery<OrderDetail>(["order", id], `/api/admin/ops/orders/${id}`, { refetchInterval: 30_000 });
   const [courier, setCourier] = useState<string | null>(null);
   const [tracking, setTracking] = useState<string | null>(null);
@@ -114,6 +115,31 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
   const danger = (to: "cancelled" | "refunded") => {
     const label = to === "cancelled" ? "Cancel" : "Mark refunded";
     if (window.confirm(`${label} ${o.orderNumber}? The customer will be told. This can't be undone.`)) void move(to, to === "cancelled" ? "Order cancelled" : "Marked refunded");
+  };
+  /**
+   * Owner only: delete the order for good (test orders, mostly). Typing the
+   * order number is the confirmation; the server checks it again.
+   */
+  const remove = async () => {
+    setMenu(false);
+    const typed = window.prompt(
+      `Delete ${o.orderNumber} for good?\n\nIts payments, print files list and timeline are removed too, and it can't be brought back. ` +
+        `For a real customer's order, cancel or refund it instead.\n\nType ${o.orderNumber} to delete it:`,
+    );
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== o.orderNumber.toUpperCase()) {
+      setMsg({ tone: "bad", text: `Not deleted: the number typed didn't match ${o.orderNumber}.` });
+      return;
+    }
+    setBusy(true);
+    try {
+      await adminFetch(`/api/admin/ops/orders/${o.id}`, { method: "DELETE", body: { confirm: typed.trim() } });
+      await qc.invalidateQueries({ queryKey: ["orders"] });
+      navigate("/orders");
+    } catch (e) {
+      setMsg({ tone: "bad", text: (e as Error).message });
+      setBusy(false);
+    }
   };
   const rebuild = () => act(() => adminFetch(`/api/admin/orders/${o.id}/print-files/render`, { method: "POST", body: {} }), job ? "Rebuilding as a new version. The old one is kept." : "Building the print file. This page refreshes by itself.");
   const download = async (version: number, kind: string) => {
@@ -211,6 +237,11 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
               {moves.includes("cancelled") ? (
                 <button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => danger("cancelled")}>
                   Cancel order…
+                </button>
+              ) : null}
+              {q.data.canSeeMoney ? (
+                <button type="button" role="menuitem" className="danger" disabled={busy} onClick={() => void remove()}>
+                  Delete order…
                 </button>
               ) : null}
             </div>

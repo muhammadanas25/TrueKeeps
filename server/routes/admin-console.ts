@@ -33,6 +33,7 @@ import { Router, type Request } from "express";
 import { z } from "zod";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
+  affiliateCommissions,
   auditLog,
   notifications,
   orderEvents,
@@ -447,6 +448,70 @@ async function saveTags(req: Request, order: Order, next: string[]) {
   void audit(req, "order.tags", { type: "order", id: order.id }, { added: added.join(", "), removed: removed.join(", ") });
   return next;
 }
+
+/**
+ * Delete an order for good (Owner only; owner, 2026-12-10: "add option for
+ * owner only to delete order as some order are test orders").
+ *
+ * Steps:
+ *  1. the body must repeat the order number, so a slip can't delete the
+ *     wrong order
+ *  2. refuse when an affiliate commission on it was already paid out: the
+ *     payout's total would no longer add up
+ *  3. in one transaction, remove the rows that block deleting an order
+ *     (payments, print jobs, affiliate commissions), then the order; its
+ *     timeline, messages, photo requests and revisions go with it (cascade),
+ *     and notifications keep their row with the order link cleared
+ *  4. the audit log keeps what was deleted: number, status, test or live,
+ *     total, buyer, when placed and paid
+ * Stored print files and photos stay in storage under their keys.
+ */
+const deleteOrderSchema = z.object({ confirm: z.string().trim().min(1).max(40) });
+
+adminConsoleRouter.delete(
+  "/api/admin/ops/orders/:id",
+  owner,
+  asyncHandler(async (req, res) => {
+    const body = parse(deleteOrderSchema, req.body, res);
+    if (!body) return;
+    const db = requireOpsDb();
+    const [order] = await db.select().from(orders).where(eq(orders.id, req.params.id)).limit(1);
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    if (body.confirm.toUpperCase() !== order.orderNumber.toUpperCase()) {
+      return res.status(400).json({ error: `Type ${order.orderNumber} to delete this order` });
+    }
+    const paidOut = await db
+      .select({ id: affiliateCommissions.id })
+      .from(affiliateCommissions)
+      .where(and(eq(affiliateCommissions.orderId, order.id), sql`${affiliateCommissions.payoutId} IS NOT NULL`))
+      .limit(1);
+    if (paidOut.length) {
+      return res.status(409).json({ error: "An affiliate was already paid commission on this order, so it can't be deleted. Cancel or refund it instead." });
+    }
+    await db.transaction(async (tx) => {
+      await tx.delete(payments).where(eq(payments.orderId, order.id));
+      await tx.delete(printJobs).where(eq(printJobs.orderId, order.id));
+      await tx.delete(affiliateCommissions).where(eq(affiliateCommissions.orderId, order.id));
+      await tx.delete(orders).where(eq(orders.id, order.id));
+    });
+    const addr = order.shippingAddress as { fullName?: string } | null;
+    void audit(
+      req,
+      "order.deleted",
+      { type: "order", id: order.id },
+      {
+        orderNumber: order.orderNumber,
+        status: order.status,
+        test: !order.livemode,
+        total: order.totalMinor,
+        customer: order.contactName ?? addr?.fullName ?? "",
+        placed: order.createdAt.toISOString(),
+        paid: order.paidAt ? order.paidAt.toISOString() : "",
+      },
+    );
+    res.json({ ok: true, orderNumber: order.orderNumber });
+  }),
+);
 
 adminConsoleRouter.put(
   "/api/admin/ops/orders/:id/tags",

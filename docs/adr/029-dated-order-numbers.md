@@ -102,3 +102,32 @@ The route takes `?from=YYYY-MM-DD&to=YYYY-MM-DD`:
 - It records both ends in the audit log.
 
 `?period=` still works for old links.
+
+## Update, 2026-12-11: the Owner can delete an order
+
+The owner asked for an "option for owner only to delete order as some order
+are test orders". It is under Order page › More actions › **Delete order…**.
+
+**Who.** Owner only. Ops don't see the item, and the route answers 403.
+
+**Confirming.** You type the order number, in a prompt that suggests
+cancelling or refunding a real customer's order instead. The server checks
+the number again.
+
+**What it refuses.** An order whose affiliate commission was already paid
+out. Deleting it would break that payout's total.
+
+**What goes.** In one transaction:
+- the order's payments, print jobs and commissions, which would otherwise
+  block the delete
+- the order itself, and with it (cascade) its timeline, messages, photo
+  requests and revisions
+
+**What stays.**
+- Notifications keep their rows, with the order link cleared.
+- Stored print files and photos stay in storage.
+- The audit log records the number, status, test or live, total, buyer and
+  dates ("Deleted an order" in Team › Activity).
+
+**Order numbers.** The day's counter doesn't go back, so a deleted order's
+number is never reused.
