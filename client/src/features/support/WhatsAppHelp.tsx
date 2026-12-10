@@ -86,7 +86,7 @@ export function WhatsAppHelpButton({ className = "" }: { className?: string }) {
   );
 }
 
-/** Bottom-right button on public and order pages. */
+/** Bottom-right button on public and order pages: the WhatsApp logo on its own (its aria-label says "Help on WhatsApp"). */
 export function WhatsAppHelpFloating() {
   const [path] = useLocation();
   const href = useHelpHref();
@@ -94,8 +94,7 @@ export function WhatsAppHelpFloating() {
   if (path.startsWith("/wizard") || path.startsWith("/admin") || path.startsWith("/create") || path.startsWith("/photos")) return null;
   return (
     <a className="wa-help-float" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Help on WhatsApp, ${SUPPORT_WHATSAPP.display}`}>
-      <WhatsAppIcon size={20} />
-      <span>Help</span>
+      <WhatsAppIcon size={56} />
     </a>
   );
 }

@@ -1,13 +1,17 @@
-/* WhatsApp help (WhatsAppHelp.tsx). Brand colours, not WhatsApp green: the
-   kit keeps Rose for the one main action, so help is a quiet Indigo. */
+/* WhatsApp help (WhatsAppHelp.tsx). The floating button is the WhatsApp
+   logo itself, full size, with no pill behind it (owner, 2026-12-11: "make
+   whatsapp logo full without blue background"); a soft shadow lifts it off
+   any page. The header button in the builder stays a quiet Indigo text button. */
 .wa-help-float {
   position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 45;
-  display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px 0 14px;
-  border-radius: 999px; background: var(--tk-indigo-500, #2A1E5C); color: #fff; text-decoration: none;
-  font-family: var(--font-body); font-weight: 700; font-size: 15px;
-  box-shadow: 0 8px 24px rgba(42, 30, 92, 0.3);
+  display: inline-grid; place-items: center; width: 56px; height: 56px; padding: 0;
+  border-radius: 50%; background: transparent; text-decoration: none;
+  filter: drop-shadow(0 6px 14px rgba(42, 30, 92, 0.28));
+  transition: transform 0.15s ease;
 }
-.wa-help-float:hover { background: var(--tk-indigo-600, #251C4F); }
+.wa-help-float svg { width: 56px; height: 56px; display: block; }
+.wa-help-float:hover { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .wa-help-float { transition: none; } .wa-help-float:hover { transform: none; } }
 .wa-help-float:focus-visible, .wa-help-inline:focus-visible { outline: 2px solid var(--tk-rose-500, #EE4266); outline-offset: 3px; }
 .wa-help-inline {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px;
@@ -17,6 +21,5 @@
 @media (max-width: 760px) {
   .wa-help-inline { padding: 0 10px; }
   .wa-help-inline .wa-help-label { display: none; }
-  .wa-help-float { height: 52px; width: 52px; padding: 0; justify-content: center; }
-  .wa-help-float span { display: none; }
+  .wa-help-float, .wa-help-float svg { width: 52px; height: 52px; }
 }

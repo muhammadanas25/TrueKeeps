@@ -89,3 +89,7 @@ The owner asked: "use the 4 second loop, hide the arrows, keep it swipeable".
 - The new message slides in from the side it came from, with no slide for reduced motion.
 - It still holds while hovered, focused, just touched, or the tab is hidden.
 - Checked at 390 and 1440 px: changes at 4 and 8 seconds; swipes next and back with no page change; no arrows; no errors.
+- **Floating Help button.** It is now the WhatsApp logo on its own: 56 px
+  on desktop, 52 px on phones, a soft shadow, and no indigo pill or "Help"
+  text (owner, 2026-12-11: "make whatsapp logo full without blue
+  background"). Its aria-label still reads "Help on WhatsApp".
