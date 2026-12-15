@@ -17,6 +17,7 @@
  */
 
 import { PRICE_LIST } from "@shared/pricing";
+import type { PhotoFilterId } from "@shared/photo-filters";
 import { arrangeBook, arrangementOf, MAX_PER_PAGE, relayoutPage } from "./arrange";
 
 /* ── Book themes ────────────────────────────────────────────── */
@@ -479,6 +480,11 @@ export interface Placement {
    * the frame to fix something a re-shoot would fix better.
    */
   tilt?: number;
+  /**
+   * This photo's own filter (shared/photo-filters.ts, ADR 040). Absent: the
+   * book's `photoFilter`. "original" keeps it plain in a filtered book.
+   */
+  filter?: PhotoFilterId;
 }
 
 /**

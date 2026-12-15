@@ -44,7 +44,7 @@ import type { BuilderState } from "../state";
 
 export type BookSlice = Pick<
   BuilderState,
-  "pages" | "themeId" | "pageColor" | "fontId" | "edge" | "title" | "subtitle" | "captionsHidden" | "density" | "recentColors"
+  "pages" | "themeId" | "pageColor" | "fontId" | "edge" | "title" | "subtitle" | "captionsHidden" | "density" | "recentColors" | "photoFilter"
 >;
 
 export const sliceOf = (s: BuilderState): BookSlice => ({
@@ -58,6 +58,7 @@ export const sliceOf = (s: BuilderState): BookSlice => ({
   captionsHidden: s.captionsHidden,
   density: s.density,
   recentColors: s.recentColors,
+  photoFilter: s.photoFilter,
 });
 
 let seq = 0;

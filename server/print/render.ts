@@ -41,11 +41,17 @@
  * The honest figure, what the photo itself supplies, is still returned as
  * `dpi`, so the low-resolution warnings stay true.
  *
+ * Filters (ADR 040): the photo's filter, already resolved (its own, else the
+ * book's), is applied last, to the cut's raw pixels at print size
+ * (shared/photo-filters.ts applyPhotoFilter), so the vignette sits on the
+ * frame the customer saw, as Ph draws it over the slot.
+ *
  * Covers carry no framing (the cover shows the first photo centred), so the
  * manifest points at the original for the cover rather than rendering it.
  */
 
 import sharp from "sharp";
+import { applyPhotoFilter, effectiveFilter, isFiltered, type PhotoFilterId } from "@shared/photo-filters";
 import { coverPhotoIdOf, type BuilderDocument } from "@shared/document";
 import { PAGE_INCHES, clampTilt, slotInches, tiltCover } from "../../client/src/features/builder/print";
 import type { PageLayoutId } from "../../client/src/features/builder/data";
@@ -62,6 +68,8 @@ export interface Framing {
   zoom: number;
   turn: 0 | 90 | 180 | 270;
   tilt?: number;
+  /** the filter to draw with, already resolved from the photo's own and the book's (effectiveFilter) */
+  filter?: PhotoFilterId;
 }
 
 export interface RenderedSlot {
@@ -167,6 +175,9 @@ export async function renderSlot(original: Buffer, slot: { w: number; h: number 
       .toBuffer({ resolveWithObject: true });
   }
 
+  // d. the filter, on the frame as cut (the vignette's centre is the frame's)
+  if (isFiltered(framing.filter)) applyPhotoFilter(framed.data, framed.info.width, framed.info.height, framed.info.channels, framing.filter);
+
   const jpeg = await sharp(framed.data, { raw: { width: framed.info.width, height: framed.info.height, channels: framed.info.channels as 3 } })
     .withMetadata({ density: maxDpi })
     .jpeg({ quality: 95, chromaSubsampling: "4:4:4", mozjpeg: true })
@@ -261,7 +272,15 @@ export async function renderOrder(orderId: string): Promise<PrintManifest> {
       try {
         if (cached.key !== row.storageKey) cached = { key: row.storageKey, bytes: await mediaStore.get(row.storageKey) };
         const layout = page.layout as PageLayoutId;
-        const framing: Framing = { fx: placement.fx, fy: placement.fy, zoom: placement.zoom, turn: placement.turn, tilt: placement.tilt };
+        const filter = effectiveFilter(placement.filter, doc.photoFilter);
+        const framing: Framing = {
+          fx: placement.fx,
+          fy: placement.fy,
+          zoom: placement.zoom,
+          turn: placement.turn,
+          tilt: placement.tilt,
+          ...(isFiltered(filter) ? { filter } : null),
+        };
         const out = await renderSlot(cached.bytes, slotInches(page, slotIndex, PAGE_INCHES), framing);
         const frame = layout === "grid" ? page.frames?.[slotIndex] : undefined;
         const key = `${prefix}/page-${String(pageIndex).padStart(3, "0")}-slot-${slotIndex}.jpg`;

@@ -147,6 +147,8 @@ export function toDocument(s: BuilderState): BuilderDocument {
         // all but a handful of placements in any book, and omitting it
         // keeps a 200-page document from carrying 600 copies of `"tilt":0`.
         tilt: sl.tilt || undefined,
+        // a photo's own filter (ADR 040); absent follows the book's
+        filter: sl.filter,
       })),
       caption: pg.caption,
       // Named explicitly, like every other field: the document schema is
@@ -167,6 +169,7 @@ export function toDocument(s: BuilderState): BuilderDocument {
     coverStyle: s.coverStyle,
     coverPattern: s.coverStyle === "pattern" ? s.coverPattern : undefined,
     coverFrame: s.coverFrame ?? undefined,
+    photoFilter: s.photoFilter ?? undefined,
     customized: s.customized,
     voice: s.voice,
     qty: s.qty,
@@ -210,6 +213,7 @@ export function fromDocument(d: BuilderDocument): Partial<BuilderState> {
     coverStyle: d.coverStyle,
     coverPattern: d.coverPattern ?? "floral",
     coverFrame: d.coverFrame ?? null,
+    photoFilter: d.photoFilter ?? null,
     customized: d.customized ?? "none",
     voice: d.voice,
     qty: d.qty,

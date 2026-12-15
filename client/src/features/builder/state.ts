@@ -36,6 +36,7 @@ import { DEFAULT_FINISH, type FinishId } from "@shared/pricing";
 import { normalizeMediaUrl } from "@shared/media";
 import type { EdgeId, FontId } from "./looks";
 import { DEFAULT_PAIR } from "@shared/fonts";
+import type { PhotoFilterId } from "@shared/photo-filters";
 import { printableText } from "@shared/emoji-printable";
 import { toast } from "@/hooks/use-toast";
 import { LAYOUT_SLOTS, placement, type BookPage, type BuilderPhoto, type CoverStyleId, type DensityId, type PageFrame, type PageLayoutId, type Placement } from "./data";
@@ -102,6 +103,8 @@ export interface BuilderState {
   coverPattern: PatternId;
   /** the cover photo's framing (editor-v2/CoverAdjust.tsx); used only while it names the cover photo */
   coverFrame: Placement | null;
+  /** the filter on every photo, unless a photo has its own (Filter panel, ADR 040); null = none */
+  photoFilter: PhotoFilterId | null;
   /**
    * How the book was made, for the owner's "customised vs ready-made" count
    * (2026-11-22): "none" = ordered as we laid it out, "looked" = opened the
@@ -171,6 +174,7 @@ export const DEFAULT_STATE: BuilderState = {
   coverStyle: "full",
   coverPattern: "floral",
   coverFrame: null,
+  photoFilter: null,
   customized: "none",
   reached: 0,
   approvedKey: null,

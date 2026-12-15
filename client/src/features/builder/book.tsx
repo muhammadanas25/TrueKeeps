@@ -47,6 +47,8 @@ import { CoverWords } from "./CoverWords";
 import { MINIMAL_PHOTO } from "@shared/cover-layout";
 import { SlotHit } from "./reframe";
 import { hasImage, photoSources, type PhotoVariant } from "./upload/previews";
+import { effectiveFilter } from "@shared/photo-filters";
+import { photoFilterCss, vignetteStyle } from "./photo-filter";
 
 /* ── Photo tile ─────────────────────────────────────────────── */
 
@@ -188,6 +190,10 @@ function LoadedTile({
 }) {
   const sources = photoSources(photo, variant);
   const sourceKey = sources.join("|");
+  // The photo's filter (ADR 040): its own, else the book's. A bare thumbnail
+  // in a picker (no placement) shows the photo plain, as uploaded.
+  const look = usePageLook();
+  const filterId = effectiveFilter(placement?.filter, placement || variant !== "thumb" ? look.photoFilter : null);
   const [attempt, setAttempt] = useState(0);
   const [round, setRound] = useState(0);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -237,9 +243,12 @@ function LoadedTile({
       style={{
         objectPosition: `${px}% ${py}%`,
         ...(z !== 1 ? { transform: `scale(${z})`, transformOrigin: `${px}% ${py}%` } : null),
+        filter: photoFilterCss(filterId),
       }}
     />
   );
+  // the vignette sits on the frame, over the photo however it is turned or straightened, as the print draws it
+  const vig = vignetteStyle(filterId);
   const turned = turn ? <div className="bb-ph-turn" style={turnBox(turn, slotAspect)}>{img}</div> : img;
   /**
    * Straightening rides on its own wrapper, OUTSIDE the turn wrapper,
@@ -269,6 +278,7 @@ function LoadedTile({
       ) : (
         turned
       )}
+      {vig ? <i className="bb-ph-vig" style={vig} aria-hidden="true" /> : null}
     </div>
   );
 }

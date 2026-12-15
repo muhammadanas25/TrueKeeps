@@ -92,7 +92,7 @@ export default function StaffEditorPage({ id }: { id: string }) {
   const look = useMemo<PageLook | null>(
     () =>
       state
-        ? { fontId: state.fontId, edge: state.edge, subtitle: state.subtitle, captionsHidden: state.captionsHidden, coverPhotoId, coverPattern: state.coverPattern, coverFrame: state.coverFrame }
+        ? { fontId: state.fontId, edge: state.edge, subtitle: state.subtitle, captionsHidden: state.captionsHidden, coverPhotoId, coverPattern: state.coverPattern, coverFrame: state.coverFrame, photoFilter: state.photoFilter }
         : null,
     [state, coverPhotoId],
   );

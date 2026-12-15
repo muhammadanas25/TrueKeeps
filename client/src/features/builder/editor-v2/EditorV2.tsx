@@ -54,6 +54,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CloudOff,
+  Contrast,
   Crop,
   Images,
   LayoutGrid,
@@ -91,18 +92,22 @@ import { UploadPill } from "../upload/UploadStatus";
 import { formatPKR, printedPageCount, quote } from "@shared/pricing";
 import * as ops from "./book-ops";
 import { LayoutPanel, PhotosPanel, StylePanel, TextPanel } from "./panels";
+import { FilterPanel, type FilterScope } from "./FilterPanel";
+import { effectiveFilter, type PhotoFilterId } from "@shared/photo-filters";
 import { SlotLayer } from "./SlotLayer";
 import { clearEditorStart, editorStart } from "./start";
 import { Arrange, Filmstrip, type ThumbCtx } from "./strip";
 import "./editor-v2.css";
 
-type Tool = "layout" | "photos" | "style" | "text";
+type Tool = "layout" | "photos" | "style" | "filter" | "text";
 type Sel = { pageId: string; slot: number } | null;
 
 const TOOLS: Array<{ id: Tool; label: string; Icon: typeof Palette }> = [
   { id: "layout", label: "Layout", Icon: LayoutPanelLeft },
   { id: "photos", label: "Photos", Icon: Images },
   { id: "style", label: "Style", Icon: Palette },
+  // photo looks (ADR 040): in the rail with the other tools, owner 2026-12-15
+  { id: "filter", label: "Filter", Icon: Contrast },
   { id: "text", label: "Text", Icon: Type },
 ];
 
@@ -373,7 +378,8 @@ export function EditorV2({
         inches={coverInches}
         mobile={isMobile}
         onFrame={setCoverFrame}
-        onReset={() => set({ coverFrame: null, customized: "changed" })}
+        // a reset puts the framing back; the cover's own filter stays (ADR 040)
+        onReset={() => set({ coverFrame: coverFrame?.filter ? { photoId: coverFrame.photoId, fx: 0.5, fy: 0.5, zoom: 1, turn: 0, tilt: 0, filter: coverFrame.filter } : null, customized: "changed" })}
         onDone={() => setCoverCrop(false)}
       />
     ) : null;
@@ -776,6 +782,45 @@ export function EditorV2({
     }
     return out;
   })();
+  /* ── filters (Filter panel, ADR 040) ─────────────────────────── */
+  // "This photo" is the photo selected on the page, or the cover photo while the cover is open
+  const filterTarget: "slot" | "cover" | null = sel && selSlot ? "slot" : onCover && canAdjustCover && coverPhoto ? "cover" : null;
+  const [filterScopeWanted, setFilterScope] = useState<FilterScope>("photo");
+  const filterScope: FilterScope = filterTarget ? filterScopeWanted : "book";
+  // tapping a photo on a page means "this one"; otherwise (the cover open, nothing
+  // tapped) the panel starts on "Every photo", and "Cover photo" is one tap away
+  useEffect(() => {
+    setFilterScope(filterTarget === "slot" ? "photo" : "book");
+  }, [filterTarget, sel?.pageId, sel?.slot]);
+  const bookFilter = state.photoFilter;
+  const ownFilter = filterTarget === "slot" ? selSlot?.filter : filterTarget === "cover" ? coverFrame?.filter : undefined;
+  const filterValue = filterScope === "photo" ? effectiveFilter(ownFilter, bookFilter) : effectiveFilter(null, bookFilter);
+  const ownFilterCount =
+    pages.reduce((n, p) => n + p.slots.filter((x) => x.filter !== undefined).length, 0) + (state.coverFrame?.filter !== undefined ? 1 : 0);
+  const filterPhoto =
+    filterTarget === "slot" ? selPhoto : filterTarget === "cover" || onCover ? coverPhoto : photos.find((p) => p.id === activePage?.slots[0]?.photoId) ?? coverPhoto ?? photos[0];
+  const pickFilter = (id: PhotoFilterId) => {
+    if (filterScope === "book") {
+      // every photo follows the book's filter: clear the photos' own
+      commit((b) => ({
+        ...b,
+        photoFilter: id === "original" ? null : id,
+        pages: b.pages.some((p) => p.slots.some((x) => x.filter !== undefined))
+          ? b.pages.map((p) => (p.slots.some((x) => x.filter !== undefined) ? { ...p, slots: p.slots.map(({ filter: _f, ...x }) => x) } : p))
+          : b.pages,
+      }));
+      if (state.coverFrame?.filter !== undefined) {
+        const { filter: _f, ...frame } = state.coverFrame;
+        set({ coverFrame: frame });
+      }
+      return;
+    }
+    // this photo: the same as the book's look means "follow the book" (no filter of its own)
+    const own = id === effectiveFilter(null, bookFilter) ? undefined : id;
+    if (filterTarget === "slot" && sel) commit((b) => ops.setFrame(b, sel.pageId, sel.slot, { filter: own }));
+    else if (filterTarget === "cover") setCoverFrame({ filter: own });
+  };
+
   const panel =
     tool === "layout" ? (
       <LayoutPanel
@@ -797,6 +842,17 @@ export function EditorV2({
       <PhotosPanel photos={photos} usage={usage} selecting={Boolean(sel)} isMobile={isMobile} uploading={false} onPick={A.pickPhoto} onAddFiles={addFiles} />
     ) : tool === "style" ? (
       <StylePanel book={ops.sliceOf(state)} photos={photos} spreadBg={spreadBg} onLook={A.look} onColour={A.colour} onEdge={A.edge} />
+    ) : tool === "filter" ? (
+      <FilterPanel
+        photo={filterPhoto}
+        scope={filterScope}
+        canPickPhoto={filterTarget !== null}
+        photoLabel={filterTarget === "cover" ? "Cover photo" : "This photo"}
+        value={filterValue}
+        ownCount={ownFilterCount}
+        onScope={setFilterScope}
+        onPick={pickFilter}
+      />
     ) : tool === "text" ? (
       <TextPanel
         book={ops.sliceOf(state)}

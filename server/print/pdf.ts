@@ -58,6 +58,7 @@ import type { PairId } from "@shared/fonts";
 import { BACK_LOGO_W_IN, BACK_MARGIN_IN, BACK_QR_IN, BACK_TRIM_IN, LOGO_INDIGO, QR_PATHS, QR_TILE_PAD_IN, QR_VIEWBOX } from "@shared/back-cover";
 import { PATTERN_COVER_UNITS, PATTERN_PLATE, patternById, type CoverPattern } from "@shared/patterns";
 import { CAPTION_SIZE } from "../../client/src/features/builder/data";
+import { applyPhotoFilter, effectiveFilter, isFiltered } from "@shared/photo-filters";
 import { emojiHeight, emojiLine, emojiText, emojiWidth, loadEmoji, type EmojiImages } from "./emoji";
 import { mediaStore } from "../media";
 import { printFonts, type PrintFonts } from "./fonts";
@@ -351,18 +352,32 @@ function drawBack(pdf: Pdf, W: number, H: number, B: number, pageHex: string): v
   pdf.restore();
 }
 
-/** The cover photo cut to w × h inches at 300 DPI (cover-fit, centred), or null. */
+/**
+ * The cover photo cut to w × h inches at 300 DPI (cover-fit, centred), or
+ * null; with its filter (ADR 040): the cover frame's own, else the book's.
+ */
 async function coverPhoto(manifest: PrintManifest, wIn: number, hIn: number, doc?: BuilderDocument): Promise<Buffer | null> {
   if (!manifest.cover) return null;
   // framed in the editor (CoverAdjust.tsx): cut it exactly as page photos are cut
   const frame = doc?.coverFrame;
   if (frame && frame.photoId === manifest.cover.photoId) {
-    const r = await renderSlot(await mediaStore.get(manifest.cover.originalKey), { w: wIn, h: hIn }, frame);
+    const filter = effectiveFilter(frame.filter, doc?.photoFilter);
+    const r = await renderSlot(await mediaStore.get(manifest.cover.originalKey), { w: wIn, h: hIn }, { ...frame, filter });
     return r.jpeg;
   }
-  return sharp(await mediaStore.get(manifest.cover.originalKey))
-    .rotate()
-    .resize(Math.round(wIn * 300), Math.round(hIn * 300), { fit: "cover", position: "centre", withoutEnlargement: false })
+  return filteredCut(await mediaStore.get(manifest.cover.originalKey), Math.round(wIn * 300), Math.round(hIn * 300), doc?.photoFilter);
+}
+
+/**
+ * A photo cover-fitted (centred) to w × h px, with a filter if it has one,
+ * as JPEG. The filter goes on the cut, so its vignette is the frame's.
+ */
+async function filteredCut(original: Buffer, w: number, h: number, filter: string | null | undefined): Promise<Buffer> {
+  const cut = sharp(original).rotate().resize(w, h, { fit: "cover", position: "centre", withoutEnlargement: false });
+  if (!isFiltered(filter)) return cut.jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
+  const { data, info } = await cut.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  applyPhotoFilter(data, info.width, info.height, info.channels, filter);
+  return sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels as 3 } })
     .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
     .toBuffer();
 }
@@ -489,11 +504,7 @@ export async function composeCover(doc: BuilderDocument, manifest: PrintManifest
     // older styles (Full photo, Framed, Split, Truekeeps Design): as before
     if (manifest.cover) {
       const px = Math.round((PRINT_SPEC.trimInches.w + (2 * PRINT_SPEC.bleedMm) / 25.4) * 300);
-      const jpeg = await sharp(await mediaStore.get(manifest.cover.originalKey))
-        .rotate()
-        .resize(px, px, { fit: "cover", position: "centre", withoutEnlargement: false })
-        .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
-        .toBuffer();
+      const jpeg = await filteredCut(await mediaStore.get(manifest.cover.originalKey), px, px, doc.photoFilter);
       pdf.image(jpeg, 0, 0, { width: W + 2 * B, height: H + 2 * B });
     }
     if (doc.title) {

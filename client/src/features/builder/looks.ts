@@ -23,6 +23,7 @@ import { createContext, useContext } from "react";
 import { FONT_PAIRS, LEGACY_FONT_IDS, type BookFontId } from "@shared/fonts";
 import { cssFamily, ensureBookFonts } from "./fonts";
 import type { Placement } from "./data";
+import type { PhotoFilterId } from "@shared/photo-filters";
 
 // every screen that draws a page imports this module; the pairs load once
 ensureBookFonts();
@@ -129,6 +130,8 @@ export interface PageLook {
   coverPattern?: string;
   /** the cover photo's framing; CoverFace uses it only for the photo it names */
   coverFrame?: Placement | null;
+  /** the filter on every photo unless a photo has its own (shared/photo-filters.ts, ADR 040) */
+  photoFilter?: PhotoFilterId | null;
   /** editor-only: inline editing of text printed on the page */
   onEditTitle?: (v: string) => void;
   onEditSubtitle?: (v: string) => void;

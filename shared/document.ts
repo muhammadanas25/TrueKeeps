@@ -18,6 +18,7 @@
 
 import { PATTERN_IDS } from "./patterns";
 import { BOOK_FONT_IDS } from "./fonts";
+import { PHOTO_FILTER_IDS } from "./photo-filters";
 import { z } from "zod";
 import { FINISH_IDS } from "./pricing";
 
@@ -69,6 +70,12 @@ const placementSchema = z.object({
    * without needing a document migration.
    */
   tilt: z.number().min(-15).max(15).optional(),
+  /**
+   * This photo's own filter ("This photo" in the editor's Filter panel,
+   * ADR 040); absent means the book's `photoFilter`. "original" is a choice
+   * too: it keeps this photo plain in a book filtered as a whole.
+   */
+  filter: z.enum(PHOTO_FILTER_IDS).optional(),
 });
 
 /**
@@ -163,6 +170,11 @@ export const builderDocumentSchema = z.object({
    * print crops the cover with it (server/print/pdf.ts coverPhoto).
    */
   coverFrame: placementSchema.nullable().optional(),
+  /**
+   * The filter on every photo ("Every photo" in the Filter panel, ADR 040),
+   * the cover's included, unless a photo has its own. Absent: none.
+   */
+  photoFilter: z.enum(PHOTO_FILTER_IDS).optional(),
   voice: z.enum(["warm", "concise"]),
   qty: z.number().int().min(1).max(20),
   binding: z.string().max(40),

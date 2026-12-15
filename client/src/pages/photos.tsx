@@ -329,6 +329,7 @@ function Approve({ v, busy, error, onApprove }: { v: View; busy: string | null; 
     coverPhotoId: coverPhotoIdFor(state),
     coverPattern: state.coverPattern,
     coverFrame: state.coverFrame,
+    photoFilter: state.photoFilter,
   };
   return (
     <PageLookContext.Provider value={look}>

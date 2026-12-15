@@ -48,6 +48,7 @@ export const ENTRY_KEYS = [
   "coverPhotoId",
   "coverPattern",
   "coverFrame",
+  "photoFilter",
 ] as const satisfies ReadonlyArray<keyof BuilderState>;
 
 /** Those fields of `s`, as a patch. */

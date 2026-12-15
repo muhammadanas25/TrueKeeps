@@ -229,6 +229,16 @@
 .tke-sw-more { position: relative; background: conic-gradient(#F6E7C8, #F2DFE0, #8c6fa8, #CBD8E6, #7fa07a, #F6E7C8) !important; box-shadow: none !important; }
 .tke-sw-more::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: #fff; }
 .tke-sw-more > span { position: relative; }
+/* Filters (Filter panel, ADR 040): each tile is the photo drawn in that look, as the page draws it */
+.tke-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px 10px; }
+.tke-filter { display: flex; flex-direction: column; gap: 6px; padding: 0; text-align: left; color: var(--heading); }
+.tke-filter-ph { position: relative; display: block; aspect-ratio: 1 / 1; border-radius: 10px; overflow: hidden; background: var(--tk-mist-200); box-shadow: 0 0 0 1px rgba(0,0,0,.08); transition: box-shadow .15s; }
+.tke-filter-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tke-filter:hover .tke-filter-ph { box-shadow: 0 0 0 1.5px var(--tk-mist-500); }
+.tke-filter.on .tke-filter-ph { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cob); }
+.tke-filter-tick { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--cob); color: #fff; display: flex; align-items: center; justify-content: center; }
+.tke-filter-n { font-size: 12.5px; font-weight: 500; padding-left: 2px; }
+.tke-filter.on .tke-filter-n { font-weight: 700; color: var(--cob); }
 /* Font pairs (Text panel): each card shows the title face over the caption face */
 .tke-pairs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .tke-pairs button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 12px 10px; border-radius: 12px; border: 1.5px solid var(--tk-mist-300) !important; text-align: left; line-height: 1.1; color: var(--heading); }

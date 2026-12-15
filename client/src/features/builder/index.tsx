@@ -115,8 +115,8 @@ export default function BookBuilder() {
   // resolved once here; every cover in the builder reads it from the look
   const coverPhotoId = coverPhotoIdFor(state);
   const look = useMemo<PageLook>(
-    () => ({ fontId: state.fontId, edge: state.edge, subtitle: state.subtitle, captionsHidden: state.captionsHidden, coverPhotoId, coverPattern: state.coverPattern, coverFrame: state.coverFrame }),
-    [state.fontId, state.edge, state.subtitle, state.captionsHidden, coverPhotoId, state.coverPattern, state.coverFrame],
+    () => ({ fontId: state.fontId, edge: state.edge, subtitle: state.subtitle, captionsHidden: state.captionsHidden, coverPhotoId, coverPattern: state.coverPattern, coverFrame: state.coverFrame, photoFilter: state.photoFilter }),
+    [state.fontId, state.edge, state.subtitle, state.captionsHidden, coverPhotoId, state.coverPattern, state.coverFrame, state.photoFilter],
   );
   const v2Customize = state.screen === "customize" && editorVersion === "v2";
 
