@@ -224,6 +224,19 @@ export interface OrderDetail {
     request: PhotoRequestView | null;
     versions: Array<{ version: number; note: string | null; createdAt: string }>;
   } | null;
+  /**
+   * The customer changed their own copy of the book since the order's book was
+   * set (ADR 042, server/orders/book-update.ts customerCopyOf); null when not.
+   */
+  customerCopy?: {
+    editedAt: string;
+    changes: string[];
+    pagesBefore: number;
+    pagesAfter: number;
+    priceChanges: boolean;
+    customerTold: string | null;
+    kept: boolean;
+  } | null;
   printCheck: { blurry: Array<{ spot: string; inches: { w: number; h: number }; px: { w: number; h: number } | null; dpi: number }>; fine: number; warned: boolean } | null;
   events: Array<{ id: string; kind: string; actor: string; fromStatus: string | null; toStatus: string | null; note: string | null; createdAt: string }>;
   printJobs: PrintJob[];

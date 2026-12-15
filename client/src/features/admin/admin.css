@@ -326,3 +326,25 @@
 .oc-ph-msg-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
 .oc-ph-text { margin: 0; white-space: pre-wrap; font: 13px/19px inherit; font-family: inherit; color: var(--oc-indigo); }
 .oc-ph-sub { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--oc-indigo-soft); text-transform: uppercase; letter-spacing: .04em; }
+
+/* ── the customer's own copy of the book (ADR 042) ───────────── */
+.oc-copy { border: 1.5px solid var(--oc-rose); }
+.oc-copy .oc-card-head { align-items: center; }
+.oc-copy-icon { color: var(--oc-rose); flex: none; }
+.oc-copy-chip { padding: 3px 10px; border-radius: 8px; background: var(--oc-tint); color: var(--oc-indigo); font-weight: 600; font-size: 13px; }
+.oc-copy-veil { position: fixed; inset: 0; z-index: 60; background: rgba(42, 30, 92, 0.55); display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; color: #fff; }
+.oc-cmp { width: min(1120px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--oc-card); color: var(--oc-ink); border-radius: 18px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.oc-cmp h2 { font-size: 19px; }
+.oc-cmp-chip { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--oc-line); background: #fff; color: var(--oc-indigo-soft); font-weight: 600; font-size: 13px; cursor: pointer; }
+.oc-cmp-chip.changed { background: var(--oc-bad-bg); border-color: transparent; color: var(--oc-bad); }
+.oc-cmp-chip.on { background: var(--oc-indigo); border-color: var(--oc-indigo); color: #fff; }
+.oc-cmp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.oc-cmp-pair figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.oc-cmp-pair figcaption { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--oc-indigo-soft); }
+.oc-cmp-pair figure.changed figcaption { color: var(--oc-rose); }
+.oc-cmp-stage { background: #f4efe6; border-radius: 12px; padding: 16px; display: flex; justify-content: center; }
+.oc-cmp-page { position: relative; overflow: hidden; aspect-ratio: 1 / 1; background: #fff; box-shadow: 0 4px 16px rgba(42, 30, 92, 0.12); max-width: 100%; }
+.oc-cmp-pair figure.changed .oc-cmp-page { outline: 3px solid var(--oc-rose); }
+.oc-cmp-page > .bb-page, .oc-cmp-page > .bb-cover { width: 100%; height: 100%; }
+.oc-cmp-none { height: 100%; display: grid; place-items: center; color: var(--oc-muted); font-size: 13px; }
+.oc-cmp-foot { justify-content: flex-end; }

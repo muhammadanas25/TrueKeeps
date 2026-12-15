@@ -39,6 +39,7 @@ import { day, lookOf, money, printTone, waLink, when } from "../format";
 import { ErrorNote, Loading, Pill, StatusPill, TagChip } from "../parts";
 import { MessagesCard } from "../Messages";
 import { PhotoRequestCard } from "../PhotoRequestCard";
+import { CustomerCopyCard } from "../CustomerCopyCard";
 import { isEditableStatus, isOpen, PHOTO_STATE_LABEL, type PhotoRequestState } from "@shared/photo-request";
 
 const STEPS = ["Placed", "Paid", "At printer", "Shipped", "Delivered"] as const;
@@ -257,6 +258,9 @@ export function OrderDetailPage({ id, me }: { id: string; me: StaffMe }) {
         {waitingPhotos ? " · delivery date paused" : o.deliverBy ? ` · deliver by ${day(o.deliverBy)}` : ""}
       </p>
 
+      {q.data.customerCopy ? (
+        <CustomerCopyCard orderId={o.id} name={(buyer || "The customer").trim().split(/\s+/)[0]} copy={q.data.customerCopy} busy={busy} act={act} />
+      ) : null}
       {q.data.printCheck ? (
         <PrintCheckCard
           check={q.data.printCheck}

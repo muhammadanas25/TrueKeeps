@@ -372,7 +372,9 @@ export async function approve(r: PhotoRequest): Promise<PhotoRequest> {
   await db.update(orders).set({ documentSnapshot: approved, updatedAt: new Date() }).where(eq(orders.id, o.id));
   // the customer's own book becomes the approved album too, so what they open
   // is what we print and any edit they make next builds on it
-  await pushToProject(o.projectId, approved);
+  // (unless they changed their own copy since; then theirs stays and the
+  // order page says so: book-update.ts customerCopyOf)
+  await pushToProject(o.projectId, approved, o.documentSnapshot as BuilderDocument);
   await timeline(o.id, "You approved your updated album. We're printing it.", "user");
   await tell("photos_approved", o, done, `${done.id}:approved`);
   // the print files were made from the old book

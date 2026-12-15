@@ -30,6 +30,7 @@
 
 import path from "path";
 import { Router, type Request } from "express";
+import { customerCopyOf } from "../orders/book-update";
 import { z } from "zod";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -570,6 +571,8 @@ adminConsoleRouter.get(
       printCheck: safePrintCheck(documentSnapshot),
       // asking for sharper photos and the book's versions (ADR 038)
       photos: await adminPhotoView(order),
+      // the customer changed their own copy since the order's book was set (ADR 042)
+      customerCopy: await customerCopyOf(order),
       events,
       printJobs: jobs,
       notifications: msgs.map((m) => ({ ...m, payload: undefined })),
