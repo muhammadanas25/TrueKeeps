@@ -92,7 +92,7 @@ import { UploadPill } from "../upload/UploadStatus";
 import { formatPKR, printedPageCount, quote } from "@shared/pricing";
 import * as ops from "./book-ops";
 import { LayoutPanel, PhotosPanel, StylePanel, TextPanel } from "./panels";
-import { FilterPanel, type FilterScope } from "./FilterPanel";
+import { ALL_PHOTOS, FilterPanel, type FilterChoice } from "./FilterPanel";
 import { effectiveFilter, type PhotoFilterId } from "@shared/photo-filters";
 import { SlotLayer } from "./SlotLayer";
 import { clearEditorStart, editorStart } from "./start";
@@ -782,26 +782,36 @@ export function EditorV2({
     }
     return out;
   })();
-  /* ── filters (Filter panel, ADR 040) ─────────────────────────── */
-  // "This photo" is the photo selected on the page, or the cover photo while the cover is open
-  const filterTarget: "slot" | "cover" | null = sel && selSlot ? "slot" : onCover && canAdjustCover && coverPhoto ? "cover" : null;
-  const [filterScopeWanted, setFilterScope] = useState<FilterScope>("photo");
-  const filterScope: FilterScope = filterTarget ? filterScopeWanted : "book";
-  // tapping a photo on a page means "this one"; otherwise (the cover open, nothing
-  // tapped) the panel starts on "Every photo", and "Cover photo" is one tap away
+  /* ── filters (Filter panel, ADR 040 / 041) ──────────────────── */
+  // Which photo the look goes on: one of the photos showing (the open page,
+  // both pages of a spread on a computer, or the cover photo on the cover),
+  // or "All photos". It starts on one photo, never the whole album (owner,
+  // 2026-12-15): the photo tapped on the page, else the first one showing.
+  const filterChoices: FilterChoice[] = [];
+  if (onCover) {
+    if (canAdjustCover && coverPhoto) filterChoices.push({ key: "cover", photo: coverPhoto, look: effectiveFilter(coverFrame?.filter, state.photoFilter), label: "Cover photo" });
+  } else {
+    for (const s of shown) {
+      if (!s.page || s.page.layout === "title") continue;
+      s.page.slots.forEach((x, i) => {
+        const photo = photos.find((p) => p.id === x.photoId);
+        if (photo) filterChoices.push({ key: `${s.page!.id}:${i}`, photo, look: effectiveFilter(x.filter, state.photoFilter), label: `Photo ${i + 1} on page ${pageNumber(pages, s.idx)}` });
+      });
+    }
+  }
+  filterChoices.push({ key: ALL_PHOTOS, look: effectiveFilter(null, state.photoFilter), label: "All photos" });
+  const [filterWanted, setFilterWanted] = useState<string | null>(null);
+  // a photo tapped on the page becomes the choice; turning the page starts again on its first photo
   useEffect(() => {
-    setFilterScope(filterTarget === "slot" ? "photo" : "book");
-  }, [filterTarget, sel?.pageId, sel?.slot]);
-  const bookFilter = state.photoFilter;
-  const ownFilter = filterTarget === "slot" ? selSlot?.filter : filterTarget === "cover" ? coverFrame?.filter : undefined;
-  const filterValue = filterScope === "photo" ? effectiveFilter(ownFilter, bookFilter) : effectiveFilter(null, bookFilter);
+    setFilterWanted(sel ? `${sel.pageId}:${sel.slot}` : null);
+  }, [sel?.pageId, sel?.slot, onCover, spreadK]);
+  const filterPicked = filterChoices.some((c) => c.key === filterWanted) ? filterWanted! : filterChoices[0]!.key;
+  const filterChosen = filterChoices.find((c) => c.key === filterPicked)!;
   const ownFilterCount =
     pages.reduce((n, p) => n + p.slots.filter((x) => x.filter !== undefined).length, 0) + (state.coverFrame?.filter !== undefined ? 1 : 0);
-  const filterPhoto =
-    filterTarget === "slot" ? selPhoto : filterTarget === "cover" || onCover ? coverPhoto : photos.find((p) => p.id === activePage?.slots[0]?.photoId) ?? coverPhoto ?? photos[0];
   const pickFilter = (id: PhotoFilterId) => {
-    if (filterScope === "book") {
-      // every photo follows the book's filter: clear the photos' own
+    if (filterPicked === ALL_PHOTOS) {
+      // every photo follows the book's look: clear the photos' own
       commit((b) => ({
         ...b,
         photoFilter: id === "original" ? null : id,
@@ -815,10 +825,15 @@ export function EditorV2({
       }
       return;
     }
-    // this photo: the same as the book's look means "follow the book" (no filter of its own)
-    const own = id === effectiveFilter(null, bookFilter) ? undefined : id;
-    if (filterTarget === "slot" && sel) commit((b) => ops.setFrame(b, sel.pageId, sel.slot, { filter: own }));
-    else if (filterTarget === "cover") setCoverFrame({ filter: own });
+    // one photo: the same as the book's look means "follow the book" (no look of its own)
+    const own = id === effectiveFilter(null, state.photoFilter) ? undefined : id;
+    if (filterPicked === "cover") setCoverFrame({ filter: own });
+    else {
+      const cut = filterPicked.lastIndexOf(":");
+      const pageId = filterPicked.slice(0, cut);
+      const slot = Number(filterPicked.slice(cut + 1));
+      commit((b) => ops.setFrame(b, pageId, slot, { filter: own }));
+    }
   };
 
   const panel =
@@ -843,16 +858,7 @@ export function EditorV2({
     ) : tool === "style" ? (
       <StylePanel book={ops.sliceOf(state)} photos={photos} spreadBg={spreadBg} onLook={A.look} onColour={A.colour} onEdge={A.edge} />
     ) : tool === "filter" ? (
-      <FilterPanel
-        photo={filterPhoto}
-        scope={filterScope}
-        canPickPhoto={filterTarget !== null}
-        photoLabel={filterTarget === "cover" ? "Cover photo" : "This photo"}
-        value={filterValue}
-        ownCount={ownFilterCount}
-        onScope={setFilterScope}
-        onPick={pickFilter}
-      />
+      <FilterPanel choices={filterChoices} picked={filterPicked} onChoose={setFilterWanted} value={filterChosen.look} ownCount={ownFilterCount} onPick={pickFilter} />
     ) : tool === "text" ? (
       <TextPanel
         book={ops.sliceOf(state)}

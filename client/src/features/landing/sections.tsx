@@ -53,7 +53,7 @@ import { AccountMenu } from "@/features/auth/AccountMenu";
 import { BOOK_TYPES, SITE } from "@shared/site";
 import { formatPKR, INCLUDED_PAGES, STARTING_PRICE_MINOR } from "@shared/pricing";
 import { ARRANGEMENTS, MAX_SHEETS } from "@/features/builder/arrange";
-import { SUPPORT_WHATSAPP } from "@shared/payments";
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from "@shared/payments";
 
 /** The brand's Instagram (website copy v1). */
 const INSTAGRAM = { handle: "@thetruekeeps", url: "https://www.instagram.com/thetruekeeps" };
@@ -614,8 +614,8 @@ export function StickyCTA({ href = BUILDER_PATH }: { href?: string }) {
  * with the copyright and Instagram. The policies sit in the Support column
  * under "Contact us" (owner, 2026-12-10: on a phone they fell to the very
  * bottom, under the sticky "Start my album" bar). Only links that lead somewhere real:
- * "About us" and "Privacy" join once those pages exist; "Contact us" is
- * WhatsApp, the one contact the business answers today.
+ * "About us" joins once that page exists; "Contact us" is WhatsApp, and the
+ * inbox (SUPPORT_EMAIL, owner 2026-12-15) sits under it as a mail link.
  */
 export function Footer() {
   const cols: Array<{ h: string; links: Array<{ label: string; href: string; external?: boolean }> }> = [
@@ -630,6 +630,7 @@ export function Footer() {
         { label: "Prices", href: "/photo-books" },
         { label: "FAQs", href: "/questions" },
         { label: "Contact us", href: `https://wa.me/${SUPPORT_WHATSAPP.digits}`, external: true },
+        { label: SUPPORT_EMAIL, href: `mailto:${SUPPORT_EMAIL}`, external: true },
         { label: "Shipping", href: "/policies/shipping" },
         { label: "Cancellations", href: "/policies/cancellation" },
         { label: "Refunds & reprints", href: "/policies/refund-and-reprint" },

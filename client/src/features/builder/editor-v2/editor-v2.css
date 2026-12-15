@@ -211,6 +211,12 @@
 .tke-ph-used, .tke-ph-new { position: absolute; top: 5px; right: 5px; min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 5px; font-size: 10px; font-weight: 700; }
 .tke-ph-used { background: rgba(255,255,255,.94); color: var(--cob); }
 .tke-ph-new { background: var(--offer-bg); color: var(--offer-fg); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
+/* The file's name across the foot of the tile, on hover or keyboard focus
+   (owner, 2026-12-15: "image name should be on hover"). Touch screens have
+   no hover, so phones keep the clean grid. */
+.tke-ph-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 5px; background: linear-gradient(to top, rgba(20,16,40,.78), rgba(20,16,40,0)); color: #fff; font-size: 10.5px; font-weight: 600; line-height: 1.25; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .15s; pointer-events: none; }
+@media (hover: hover) { .tke-ph:hover .tke-ph-name { opacity: 1; } }
+.tke-ph:focus-visible .tke-ph-name { opacity: 1; }
 .tke-looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tke-look { display: flex; flex-direction: column; gap: 7px; padding: 8px 8px 9px; border-radius: 14px; border: 1.5px solid var(--tk-mist-300) !important; background: #fff !important; text-align: left; transition: border-color .15s, box-shadow .15s; }
 .tke-look:hover { border-color: var(--tk-mist-500) !important; }
@@ -352,3 +358,12 @@ textarea.tke-input { height: auto; padding: 10px 12px; resize: vertical; line-he
 /* the note under the page: "Too small for a full page." (PrintMarks FixNote, ADR 036) */
 .tke-fix { flex: none; align-self: center; width: min(640px, calc(100% - 32px)); margin: 0 auto 10px; }
 .tke-fix.m { width: auto; margin: 0 12px 8px; }
+/* Filter panel, "Photo": which photo the look goes on (FilterPanel.tsx, ADR 041) */
+.tke-filter-who { display: flex; flex-wrap: wrap; gap: 8px; }
+.tke-filter-whoc { position: relative; width: 56px; height: 56px; padding: 0; border-radius: 10px; overflow: hidden; background: var(--tk-mist-200); box-shadow: 0 0 0 1px rgba(0,0,0,.08); transition: box-shadow .15s; }
+.tke-filter-whoc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tke-filter-whoc:hover { box-shadow: 0 0 0 1.5px var(--tk-mist-500); }
+.tke-filter-whoc.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cob); }
+.tke-filter-whoc.all { width: auto; min-width: 56px; padding: 0 10px; background: #fff; box-shadow: 0 0 0 1px var(--tk-mist-300, rgba(0,0,0,.14)); }
+.tke-filter-whoc.all.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cob); }
+.tke-filter-allc { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 600; color: var(--heading); white-space: nowrap; }

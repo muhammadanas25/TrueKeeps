@@ -13,8 +13,8 @@
  *  - bank transfer is the one way to pay for now
  *  - damage and print faults follow the refund policy (the FAQ draft disagreed)
  * Left out until they are true, as the owner's own notes say: deleting photos
- * 30 days after printing, and an email address (where mail to hello@ arrives
- * isn't settled; WhatsApp is the contact).
+ * 30 days after printing. (The email address, once left out, is now on the
+ * policy pages and in the footer: SUPPORT_EMAIL, 2026-12-15.)
  *
  * Policies (2026-11-29): Privacy, Cancellation, and Refund and Reprint are
  * now Aamir's designed documents, word for word (shared/policy-docs.ts,

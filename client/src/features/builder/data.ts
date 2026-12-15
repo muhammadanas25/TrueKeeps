@@ -393,6 +393,16 @@ export interface BuilderPhoto {
   taken?: number;
 }
 
+/**
+ * What to call a photo when the customer is looking for it: the file's own
+ * name ("IMG_2041.jpg"), as it shows in their gallery.
+ *
+ * `label` is an occasion caption ("First dance", "Ceremony") handed out in
+ * turn, so it doesn't identify the photo (owner, 2026-12-15: "it's hard to
+ * find images"). Photos added before the name was kept fall back to it.
+ */
+export const photoName = (p: Pick<BuilderPhoto, "name" | "label">): string => p.name?.trim() || p.label;
+
 /* ── Page generation ────────────────────────────────────────── */
 
 /**

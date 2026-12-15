@@ -3,98 +3,122 @@
  * beside Layout, Photos, Style and Text (owner, 2026-12-15: "in the sidebar,
  * not on Adjust photo").
  *
- * What it shows:
- *   - "Every photo" / "This photo": every photo sets the book's filter (and
- *     clears the photos' own, so the whole album matches); this photo sets
- *     only the photo selected on the page, or the cover photo when the cover
- *     is open. With nothing selected only "Every photo" is offered, with a
- *     line saying how to pick one photo.
- *   - the eight looks as tiles of the photo being worked on (the selected
- *     one, else the cover's or the page's first), each drawn exactly as the
+ * What it shows, top to bottom:
+ *   - "Photo": which photo the look goes on. One tile per photo on the open
+ *     page (both pages of a spread on a computer), or the cover photo while
+ *     the cover is open, then "All photos". It starts on ONE photo (owner,
+ *     2026-12-15: "filter is applying to all album, only apply to single
+ *     photo which is showing or show option to which photo to apply"): the
+ *     photo tapped on the page, else the first photo showing. "All photos"
+ *     is a deliberate choice; it sets the book's look and clears the
+ *     photos' own, so the whole album matches.
+ *   - the eight looks as tiles of the chosen photo, each drawn exactly as the
  *     page draws it (photo-filter.ts), so a tile is a true preview.
- * The looks and their numbers live in shared/photo-filters.ts (ADR 040).
+ * The looks and their numbers live in shared/photo-filters.ts (ADR 040, 041).
  */
 
-import { Check } from "lucide-react";
+import { Check, Images } from "lucide-react";
 import { PHOTO_FILTERS, type PhotoFilterId } from "@shared/photo-filters";
-import type { BuilderPhoto } from "../data";
+import { photoName, type BuilderPhoto } from "../data";
 import { photoFilterCss, vignetteStyle } from "../photo-filter";
 import { hasImage, photoSrc } from "../upload/previews";
-import { Section, Seg } from "./panels";
+import { Section } from "./panels";
 
-export type FilterScope = "book" | "photo";
+/** One photo the look can go on, or "all" for every photo in the album. */
+export interface FilterChoice {
+  key: string;
+  /** the photo, for its tile; none for "All photos" */
+  photo?: BuilderPhoto;
+  /** the look it has now, drawn on its tile */
+  look: PhotoFilterId;
+  /** read out by screen readers: "Photo 2 on page 5", "Cover photo", "All photos" */
+  label: string;
+}
+
+/** The "All photos" choice's key. */
+export const ALL_PHOTOS = "all";
+
+/** A small square of a photo in its current look, for the "Photo" row and the looks. */
+function Tile({ photo, look }: { photo: BuilderPhoto | undefined; look: PhotoFilterId }) {
+  const src = photo && hasImage(photo) ? photoSrc(photo, "thumb") : null;
+  const vig = vignetteStyle(look);
+  return (
+    <>
+      {src ? <img src={src} alt="" draggable={false} style={{ filter: photoFilterCss(look) }} /> : null}
+      {vig ? <i style={vig} /> : null}
+    </>
+  );
+}
 
 export function FilterPanel({
-  photo,
-  scope,
-  canPickPhoto,
-  photoLabel,
+  choices,
+  picked,
+  onChoose,
   value,
   ownCount,
-  onScope,
   onPick,
 }: {
-  /** the photo the tiles show */
-  photo: BuilderPhoto | undefined;
-  scope: FilterScope;
-  /** a photo is selected (or the cover is open), so "This photo" can be offered */
-  canPickPhoto: boolean;
-  /** "This photo" or "Cover photo" */
-  photoLabel: string;
-  /** the look in use for the scope */
+  /** the photos showing, then "All photos" */
+  choices: FilterChoice[];
+  /** the key of the chosen one */
+  picked: string;
+  onChoose: (key: string) => void;
+  /** the look in use for the chosen one */
   value: PhotoFilterId;
-  /** photos with a filter of their own, for the "Every photo" note */
+  /** photos with a look of their own, for the "All photos" note */
   ownCount: number;
-  onScope: (s: FilterScope) => void;
   onPick: (id: PhotoFilterId) => void;
 }) {
-  const src = photo && hasImage(photo) ? photoSrc(photo, "thumb") : null;
-  const hint =
-    scope === "photo"
-      ? "Only this photo changes. Prints exactly as you see it."
-      : ownCount
-        ? `Sets every photo, ${ownCount === 1 ? "the one with its own filter" : `the ${ownCount} with their own filters`} included. Prints exactly as you see it.`
-        : canPickPhoto
-          ? "Prints exactly as you see it."
-          : "To change one photo only, tap it on the page. Prints exactly as you see it.";
+  const all = picked === ALL_PHOTOS;
+  const chosen = choices.find((c) => c.key === picked);
+  // the looks show the chosen photo; for "All photos", the first photo showing
+  const shownPhoto = chosen?.photo ?? choices.find((c) => c.photo)?.photo;
+  const hint = all
+    ? ownCount
+      ? `Changes every photo in the album, ${ownCount === 1 ? "the one with its own look" : `the ${ownCount} with their own looks`} included. Prints exactly as you see it.`
+      : "Changes every photo in the album. Prints exactly as you see it."
+    : "Only this photo changes. Tap another photo above, or on the page, to change it. Prints exactly as you see it.";
   return (
-    <Section
-      label="Look"
-      right={
-        canPickPhoto ? (
-          <Seg<FilterScope>
-            small
-            value={scope}
-            onChange={onScope}
-            options={[
-              { v: "book", label: "Every photo" },
-              { v: "photo", label: photoLabel },
-            ]}
-          />
-        ) : null
-      }
-      hint={hint}
-    >
-      <div className="tke-filters" role="radiogroup" aria-label={scope === "photo" ? `Filter for ${photoLabel.toLowerCase()}` : "Filter for every photo"}>
-        {PHOTO_FILTERS.map((f) => {
-          const on = f.id === value;
-          const vig = vignetteStyle(f.id);
-          return (
-            <button key={f.id} role="radio" aria-checked={on} className={"tke-filter" + (on ? " on" : "")} onClick={() => onPick(f.id)} title={f.hint}>
-              <span className="tke-filter-ph">
-                {src ? <img src={src} alt="" draggable={false} style={{ filter: photoFilterCss(f.id) }} /> : null}
-                {vig ? <i style={vig} /> : null}
-                {on ? (
-                  <b className="tke-filter-tick" aria-hidden="true">
-                    <Check size={13} strokeWidth={3} />
-                  </b>
-                ) : null}
-              </span>
-              <span className="tke-filter-n">{f.name}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Section>
+    <>
+      <Section label="Photo">
+        <div className="tke-filter-who" role="radiogroup" aria-label="Which photo">
+          {choices.map((c) => {
+            const on = c.key === picked;
+            return (
+              <button key={c.key} role="radio" aria-checked={on} aria-label={c.photo ? `${photoName(c.photo)}, ${c.label.toLowerCase()}` : c.label} title={c.photo ? photoName(c.photo) : c.label} className={"tke-filter-whoc" + (on ? " on" : "") + (c.photo ? "" : " all")} onClick={() => onChoose(c.key)}>
+                {c.photo ? (
+                  <Tile photo={c.photo} look={c.look} />
+                ) : (
+                  <span className="tke-filter-allc">
+                    <Images size={18} aria-hidden="true" />
+                    All photos
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+      <Section label="Look" hint={hint}>
+        <div className="tke-filters" role="radiogroup" aria-label={all ? "Look for every photo" : `Look for ${chosen?.label.toLowerCase() ?? "this photo"}`}>
+          {PHOTO_FILTERS.map((f) => {
+            const on = f.id === value;
+            return (
+              <button key={f.id} role="radio" aria-checked={on} className={"tke-filter" + (on ? " on" : "")} onClick={() => onPick(f.id)} title={f.hint}>
+                <span className="tke-filter-ph">
+                  <Tile photo={shownPhoto} look={f.id} />
+                  {on ? (
+                    <b className="tke-filter-tick" aria-hidden="true">
+                      <Check size={13} strokeWidth={3} />
+                    </b>
+                  ) : null}
+                </span>
+                <span className="tke-filter-n">{f.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+    </>
   );
 }

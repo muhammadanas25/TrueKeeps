@@ -28,7 +28,7 @@
 
 import { hasImage, photoSrc } from "../upload/previews";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { BuilderPhoto, PageLayoutId, Placement } from "../data";
+import { photoName, type BuilderPhoto, type PageLayoutId, type Placement } from "../data";
 import { panFrame, panOverflow } from "../reframe";
 import { clampTilt, slotMaxZoom, tiltCover, type SlotSource } from "../print";
 
@@ -255,7 +255,8 @@ export function SlotLayer(p: SlotLayerProps) {
       onClick={(e) => e.stopPropagation()}
       role="button"
       tabIndex={0}
-      aria-label={(p.cropping ? "Adjusting " : "Photo: ") + p.photo.label}
+      aria-label={(p.cropping ? "Adjusting " : "Photo: ") + photoName(p.photo)}
+      title={p.cropping ? undefined : photoName(p.photo)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();

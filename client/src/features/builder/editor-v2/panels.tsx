@@ -42,6 +42,7 @@ import {
   TITLE_MAX,
   captionable,
   isMirrorable,
+  photoName,
   themeById,
   type BookPage,
   type BookTheme,
@@ -399,14 +400,17 @@ export function PhotosPanel({
                 key={p.id}
                 className="tke-ph"
                 draggable={!isMobile}
-                title={p.label}
+                title={photoName(p)}
+                aria-label={photoName(p)}
                 onDragStart={(e) => {
                   e.dataTransfer.setData(PHOTO_MIME, p.id);
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 onClick={() => onPick(p.id)}
               >
-                {hasImage(p) ? <img src={photoSrc(p, "thumb")} alt={p.label} draggable={false} loading="lazy" decoding="async" /> : <span className="tke-ph-missing">{p.label}</span>}
+                {hasImage(p) ? <img src={photoSrc(p, "thumb")} alt="" draggable={false} loading="lazy" decoding="async" /> : <span className="tke-ph-missing">{photoName(p)}</span>}
+                {/* the file's name, so a photo can be found as it's called in the gallery (shown on hover, editor-v2.css) */}
+                {hasImage(p) ? <span className="tke-ph-name" aria-hidden="true">{photoName(p)}</span> : null}
                 {n ? <span className="tke-ph-used">{n > 1 ? "×" + n : <Check size={11} strokeWidth={3} />}</span> : <span className="tke-ph-new">New</span>}
               </button>
             );

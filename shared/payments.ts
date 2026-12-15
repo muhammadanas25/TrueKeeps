@@ -35,6 +35,13 @@ export const BANK_DETAILS = {
 // owner, 2026-12-10: the new support number, used everywhere (site, emails, messages, policies)
 export const SUPPORT_WHATSAPP = { display: "+92 319 4742419", digits: "923194742419" } as const;
 
+/**
+ * The inbox customers write to (owner, 2026-12-15), shown on the policy
+ * pages and in the footer. Not the address emails are sent from: that stays
+ * order@thetruekeeps.com (server/config.ts).
+ */
+export const SUPPORT_EMAIL = "thetruekeeps@gmail.com";
+
 /** A WhatsApp link that opens a chat with us, the message already typed. */
 /**
  * Cancelling a paid order (owner, 2026-11-26, website copy v1): by phone

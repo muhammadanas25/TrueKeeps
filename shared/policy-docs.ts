@@ -27,14 +27,14 @@
  * Placeholders: "[WhatsApp number]" and "[email]" were not final (README:
  * "Remove the number … from the live pages until Aamir confirms").
  * POLICY_FILLS swaps them in, in one place, as each is confirmed. The owner
- * confirmed the number on 2026-12-10 (+92 319 4742419, SUPPORT_WHATSAPP);
- * [email] stays until an inbox is confirmed.
+ * confirmed the number on 2026-12-10 (+92 319 4742419, SUPPORT_WHATSAPP)
+ * and the inbox on 2026-12-15 (SUPPORT_EMAIL).
  */
 
-import { SUPPORT_WHATSAPP } from "./payments";
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP } from "./payments";
 
 /** Values for the placeholders in Aamir's files, filled as each is confirmed. */
-export const POLICY_FILLS: Record<string, string> = { "[WhatsApp number]": SUPPORT_WHATSAPP.display };
+export const POLICY_FILLS: Record<string, string> = { "[WhatsApp number]": SUPPORT_WHATSAPP.display, "[email]": SUPPORT_EMAIL };
 
 export const PRIVACY_MD = `# Privacy Policy
 
