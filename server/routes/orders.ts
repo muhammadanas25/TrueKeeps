@@ -46,6 +46,7 @@ import { loadOwnedProject } from "../middleware/ownership";
 import { orderLimiter, writeLimiter } from "../middleware/rate-limit";
 import { asyncHandler, parse } from "./helpers";
 import { openRequestIfAny } from "../photo-requests";
+import { applyCustomerEdits, bookStatus } from "../orders/book-update";
 
 export const ordersRouter = Router();
 
@@ -172,6 +173,35 @@ ordersRouter.get(
       events: customerEvents(await storage.listOrderEvents(order.id)),
       photos: ask ? { state: ask.state, link: `/photos/${ask.token}` } : null,
     });
+  }),
+);
+
+/**
+ * Changes the customer made to their book after ordering (server/orders/book-update.ts):
+ * whether there are any, and whether "Update my order" may apply them now.
+ */
+ordersRouter.get(
+  "/api/orders/:id/book-status",
+  requireUser,
+  asyncHandler(async (req, res) => {
+    const order = await loadOwnedOrder(req, res);
+    if (!order) return;
+    const { doc: _doc, ...status } = await bookStatus(order);
+    res.json(status);
+  }),
+);
+
+/** "Update my order": the customer's book becomes the order's book (paid, not yet at the printer). */
+ordersRouter.post(
+  "/api/orders/:id/apply-book",
+  requireUser,
+  writeLimiter,
+  asyncHandler(async (req, res) => {
+    const order = await loadOwnedOrder(req, res);
+    if (!order) return;
+    const status = await applyCustomerEdits(order);
+    if (status.changed && !status.canApply) return res.status(409).json({ error: status.reason });
+    res.json(status);
   }),
 );
 

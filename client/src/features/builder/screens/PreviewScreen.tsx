@@ -30,6 +30,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { albumKey } from "../steps";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Hand, PenLine, Plus, RotateCcw } from "lucide-react";
 import { STATUS_LABEL } from "@shared/orders";
 import { useOrdered } from "../useOrdered";
@@ -149,6 +151,54 @@ export function PreviewScreen({
     </dl>
   );
   // an ordered book shows its order, not "Approve and pay" again (useOrdered)
+  // Changed after ordering (server/orders/book-update.ts): "Update my order" puts
+  // this book on the order while it hasn't gone to the printer. Asked again as
+  // the book changes and every few seconds, because the save lands a moment later.
+  const bookStatus = useQuery<{ changed: boolean; canApply?: boolean; reason?: string }>({
+    queryKey: ["book-status", ordered?.id, albumKey(state)],
+    queryFn: async () => {
+      const res = await fetch(`/api/orders/${ordered!.id}/book-status`, { credentials: "include" });
+      if (!res.ok) throw new Error("status");
+      return res.json();
+    },
+    enabled: Boolean(ordered),
+    refetchInterval: 5000,
+  });
+  const [applying, setApplying] = useState<"idle" | "busy" | "done" | string>("idle");
+  const applyBook = async () => {
+    setApplying("busy");
+    try {
+      const res = await fetch(`/api/orders/${ordered!.id}/apply-book`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't update your order. Please try again.");
+      setApplying("done");
+      await bookStatus.refetch();
+    } catch (e) {
+      setApplying((e as Error).message);
+    }
+  };
+  const bs = bookStatus.data;
+  const updateNote =
+    ordered && (bs?.changed || applying === "done") ? (
+      <div className={"pv-update" + (applying === "done" && !bs?.changed ? " done" : "")} role="status">
+        <PenLine size={18} aria-hidden="true" />
+        <span>
+          {applying === "done" && !bs?.changed ? (
+            <b>Your order is updated. We'll print this version.</b>
+          ) : (
+            <>
+              <b>You changed your album after ordering.</b> {bs?.canApply ? "Update your order to print this version." : bs?.reason}
+              {applying !== "idle" && applying !== "busy" && applying !== "done" ? <em className="pv-update-err">{applying}</em> : null}
+            </>
+          )}
+        </span>
+        {bs?.changed && bs.canApply ? (
+          <button type="button" className="bb-btn bb-btn-primary" disabled={applying === "busy"} onClick={() => void applyBook()}>
+            {applying === "busy" ? "Updating…" : "Update my order"}
+          </button>
+        ) : null}
+      </div>
+    ) : null;
   const orderedNote = ordered ? (
     <div className="pv-ordered" role="status">
       <CheckCircle2 size={20} />
@@ -270,7 +320,8 @@ export function PreviewScreen({
           {/* the same details as desktop, as a table (owner, 2026-11-22: not as prominent on the phone) */}
           {detailRows}
           {oddNote}
-          {ordered ? null : softNote}
+          {softNote}
+          {updateNote}
           {orderedNote ?? (
             <>
               {approve}
@@ -339,7 +390,8 @@ export function PreviewScreen({
         {editedNote}
         {detailRows}
         {oddNote}
-        {ordered ? null : softNote}
+        {softNote}
+        {updateNote}
         {orderedNote}
         {ordered ? null : approve}
         <div className="pv-actions">

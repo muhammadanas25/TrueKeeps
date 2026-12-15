@@ -41,6 +41,7 @@ import { register, schedule } from "./jobs";
 import { notifyEvent, orderVars } from "./notify/outbox";
 import { photoEmail, photoMessage, type PhotoVars } from "./notify/manual";
 import { startPrintJob } from "./print/pipeline";
+import { pushToProject } from "./orders/book-update";
 
 const DAY = 86_400_000;
 
@@ -369,6 +370,9 @@ export async function approve(r: PhotoRequest): Promise<PhotoRequest> {
   const done = await close(r, "approved", "customer");
   if (!done) throw new PhotoFlowError("This changed meanwhile. Reload the page");
   await db.update(orders).set({ documentSnapshot: approved, updatedAt: new Date() }).where(eq(orders.id, o.id));
+  // the customer's own book becomes the approved album too, so what they open
+  // is what we print and any edit they make next builds on it
+  await pushToProject(o.projectId, approved);
   await timeline(o.id, "You approved your updated album. We're printing it.", "user");
   await tell("photos_approved", o, done, `${done.id}:approved`);
   // the print files were made from the old book

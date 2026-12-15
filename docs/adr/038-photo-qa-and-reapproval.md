@@ -47,6 +47,15 @@ A customer can also keep their photos as they are.
   the draft in the spot it replaces, keeping the other changes. Asking for photos works on
   printed orders too (reprints); the hold on printing matters only before the printer.
 
+- **The customer's book follows** (2026-12-15, `server/orders/book-update.ts`): on approval the
+  customer's own book (projects.document) becomes the approved album too, so what they open is what
+  we print and staff editing again starts from it. If the customer edits their book after ordering,
+  step 6 says "You changed your album after ordering" with **Update my order**, which makes their
+  book the order's book (the previous kept as a version) and rebuilds the print files. Allowed while
+  the order hasn't gone to the printer, with the same printed page count (the price), every original
+  uploaded, and no update from us waiting for them; otherwise step 6 says why. Fixing it themselves
+  answers an open "send sharper photos" ask. Step 6 also shows the blurry list for ordered books.
+
 ## Consequences
 
 - No order prints with photos we know are blurry unless the customer chose it or staff did.

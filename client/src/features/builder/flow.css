@@ -443,3 +443,10 @@
 .pv-blur li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; }
 .pv-blur li.more { font-weight: 400; }
 .pv-blur li button { background: none; border: 0; padding: 4px 0 4px 8px; min-height: 32px; font: inherit; font-weight: 700; color: #5C4200; text-decoration: underline; cursor: pointer; }
+
+/* step 6, ordered book changed since: "Update my order" (server/orders/book-update.ts) */
+.pv-update { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 14px 16px; border-radius: 14px; background: #FFF4D6; color: #5C4200; font-size: 14px; line-height: 20px; }
+.pv-update > span { flex: 1 1 200px; }
+.pv-update svg { flex: none; }
+.pv-update.done { background: var(--success-bg); color: var(--success-fg); }
+.pv-update-err { display: block; font-style: normal; color: #8A1C33; margin-top: 4px; }
